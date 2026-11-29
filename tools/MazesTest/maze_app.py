@@ -130,16 +130,8 @@ def batch_export(args) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    """命令行入口：有 --export 时批量导出，否则打开主窗口并进入事件循环。"""
-    args = build_parser().parse_args(argv)
-    app = QApplication.instance() or QApplication(sys.argv[:1])
-    if args.export:
-        return batch_export(args)
-    if args.generate:
-        return batch_generate(args)
-
-    from app.main_window import MainWindow
+def apply_style(app: QApplication) -> None:
+    """应用名称、版本、图标，以及固定的浅色 Fusion 风格（不随系统深色模式变化；报告截图也调用这里）。"""
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
     if ICON.is_file():
@@ -162,6 +154,19 @@ def main(argv: list[str] | None = None) -> int:
     for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
         palette.setColor(QPalette.Disabled, role, QColor("#757c85"))
     app.setPalette(palette)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """命令行入口：有 --export 时批量导出，否则打开主窗口并进入事件循环。"""
+    args = build_parser().parse_args(argv)
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    if args.export:
+        return batch_export(args)
+    if args.generate:
+        return batch_generate(args)
+
+    from app.main_window import MainWindow
+    apply_style(app)
     window = MainWindow(Path(args.maze) if args.maze else None)
     window.select_rule(args.rule)
     window.resize(1320, 860)

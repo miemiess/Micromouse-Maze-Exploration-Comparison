@@ -5,6 +5,7 @@
 | 位置 | 内容 |
 | --- | --- |
 | [`Result.md`](Result.md) | **最终报告**中文初稿（全员共同撰写，定稿后译为英文）：第 1、2、4 章为基础规则，第 3 章为扩展，第 6 章为复现命令 |
+| [`report/`](report/) | 最终报告的**图文版**（[`Result_with_figures.md`](report/Result_with_figures.md) / `.pdf`）：由 `report/build_report.py` 从 Result.md 生成，插入实验统计图、算法路线图、上位机截图与结果表格截图，正文与 Result.md 相同。Result.md 改动后运行 `python Docs/report/build_report.py` 重新生成（图片用 `… figures` 重新生成） |
 | [`demo-guide.md`](demo-guide.md) | 常用命令、复现方式与答辩演示步骤（基础规则 + 扩展） |
 | [`log.txt`](log.txt) | 开发日志（开发者 日期 内容），也是贡献记录的依据 |
 | `course/Project_Brief.pdf` | 课程原始要求（最终以此为准）；`Project_Brief(翻译结果).pdf` 为中文译本 |
