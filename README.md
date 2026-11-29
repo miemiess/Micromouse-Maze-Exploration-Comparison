@@ -41,7 +41,7 @@ Computational Thinking for AI 小组项目（Track A：自主机器人导航与�
 
 ## 快速开始
 
-**只想用上位机**：到 [Releases](https://github.com/miemiess/Micromouse-Maze-Exploration-Comparison/releases) 下载免安装版本（Windows `.zip` / macOS `.dmg`），不需要 Python，说明见 [`tools/MazesTest/README.md`](tools/MazesTest/README.md#免安装版本不需要-python)。
+**只想用上位机**：到 [Releases](https://github.com/miemiess/Micromouse-Maze-Exploration-Comparison/releases) 下载免安装版本（Windows `.zip` / macOS 26 及以上 `.dmg`），不需要 Python，说明见 [`tools/MazesTest/README.md`](tools/MazesTest/README.md#免安装版本不需要-python)。
 
 从源码运行需要 Python 3.10+（开发使用 3.14.7）。所有命令在项目根目录执行。
 

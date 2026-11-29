@@ -11,7 +11,9 @@
 | 系统 | 文件 | 运行 |
 | --- | --- | --- |
 | Windows 10 / 11（64 位） | `MicromouseMazeExplorer-v<版本>-windows-x64.zip` | 先完整解压，再双击 `MicromouseMazeExplorer.exe` |
-| macOS（Apple 芯片） | `MicromouseMazeExplorer-v<版本>-macos-arm64.dmg` | 打开后把应用拖进“应用程序” |
+| macOS 26 及以上（Apple 芯片） | `MicromouseMazeExplorer-v<版本>-macos-arm64.dmg` | 打开后把应用拖进“应用程序” |
+
+> macOS 版**需要 macOS 26 及以上**：打包使用的 PySide6 6.12.0 按 macOS 26 编译，更早的系统无法打开。
 
 - 程序没有代码签名。Windows 出现“Windows 已保护你的电脑”时点“更多信息 → 仍要运行”；macOS 提示“无法验证开发者”或“已损坏”时，在“系统设置 → 隐私与安全性”中点“仍要打开”，或执行 `xattr -dr com.apple.quarantine /Applications/MicromouseMazeExplorer.app`。
 - **数据目录**：打包版把 `src/`、`tools/MazesTest/`、`mazes/` 以源码形式附带，首次启动时复制到数据目录（Windows `%LOCALAPPDATA%\MicromouseMazeExplorer`，macOS `~/Library/Application Support/MicromouseMazeExplorer`，环境变量 `MAZE_EXPLORER_HOME` 可改），然后从那里运行。地图库、导出图片、实验结果 `results/` 都写在这里，菜单“帮助 → 打开数据目录”可直接打开；功能与源码运行完全相同，在其中的 `src/ext/algorithms/` 放入新算法文件，重启后即出现。
@@ -112,7 +114,7 @@ python -m pip install -r tools/MazesTest/packaging/requirements-build.txt   # �
 python tools/MazesTest/packaging/build.py --smoke-test
 ```
 
-产物在 `dist/`（Windows 为 `.zip`，macOS 为 `.dmg`），`build/` 与 `dist/` 不提交。注意：用 Homebrew 的 Python 在 macOS 上打包时，安装包只能在与本机相同或更新的 macOS 上运行；正式发布以 GitHub Actions（官方 Python）的产物为准。
+产物在 `dist/`（Windows 为 `.zip`，macOS 为 `.dmg`），`build/` 与 `dist/` 不提交。正式发布以 GitHub Actions 的产物为准。macOS 版能运行的最低系统版本取决于打进包的二进制文件，`maze_app.spec` 会自动计算并写入 `Info.plist`：目前 PySide6 6.12.0 要求 macOS 26；用 Homebrew 的 Python 打包时，也不会低于本机的系统版本。
 
 | 文件 | 职责 |
 | --- | --- |
