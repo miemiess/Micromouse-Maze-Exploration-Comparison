@@ -2,6 +2,22 @@
 
 桌面应用（PySide6），用于实时运行算法、多算法同屏对比、编辑地图，以及导出报告用的 PNG 和 GIF。应用不自己运行算法：发现、驱动和统计全部来自 `src/core/algorithm_api.py`（与批量实验共用），由它驱动 `src/core/environment.py` 的 `MazeEnvironment` 和 `src/` 中的真实算法，界面上的步数、转向、重复访问等统计就是环境实际记录的结果，与实验规则一致。
 
+当前版本 **v1.0.0**（窗口标题、“帮助 → 关于”和 `--version` 都会显示）。
+
+## 免安装版本（不需要 Python）
+
+到仓库的 [Releases](https://github.com/miemiess/Micromouse-Maze-Exploration-Comparison/releases) 页面下载最新的 `上位机 v…`：
+
+| 系统 | 文件 | 运行 |
+| --- | --- | --- |
+| Windows 10 / 11（64 位） | `MicromouseMazeExplorer-v<版本>-windows-x64.zip` | 先完整解压，再双击 `MicromouseMazeExplorer.exe` |
+| macOS（Apple 芯片） | `MicromouseMazeExplorer-v<版本>-macos-arm64.dmg` | 打开后把应用拖进“应用程序” |
+
+- 程序没有代码签名。Windows 出现“Windows 已保护你的电脑”时点“更多信息 → 仍要运行”；macOS 提示“无法验证开发者”或“已损坏”时，在“系统设置 → 隐私与安全性”中点“仍要打开”，或执行 `xattr -dr com.apple.quarantine /Applications/MicromouseMazeExplorer.app`。
+- **数据目录**：打包版把 `src/`、`tools/MazesTest/`、`mazes/` 以源码形式附带，首次启动时复制到数据目录（Windows `%LOCALAPPDATA%\MicromouseMazeExplorer`，macOS `~/Library/Application Support/MicromouseMazeExplorer`，环境变量 `MAZE_EXPLORER_HOME` 可改），然后从那里运行。地图库、导出图片、实验结果 `results/` 都写在这里，菜单“帮助 → 打开数据目录”可直接打开；功能与源码运行完全相同，在其中的 `src/ext/algorithms/` 放入新算法文件，重启后即出现。
+- **升级**：新版本启动时只更新程序文件。自己的地图和实验结果不会被覆盖；改过的程序文件如果新版本也改了，会先备份为 `<文件名>.bak-<时间>` 再更新。
+- 运行日志与启动错误记录在数据目录的 `logs/` 中。
+
 ## 准备
 
 ```
@@ -72,6 +88,40 @@ python tools/MazesTest/maze_app.py --export mazes/classic/external_uk2011f.json 
 
 可选参数：`-o 目录`、`--seed`、`--size 宽度像素`。导出的图片和界面画法完全一致；图片标题使用英文，可以直接放进报告。
 
+## 版本号与打包发布
+
+版本号只在 `app/__init__.py` 的 `__version__` 中维护（语义化版本：修 bug 改第三位，新增功能改第二位）。
+
+**发布新版本**（Windows 版必须在 Windows 上打包，因此交给 GitHub Actions）：
+
+```bash
+# 1. 修改 tools/MazesTest/app/__init__.py 中的 __version__（以及本文开头的“当前版本”），提交并推送
+# 2. 打与版本号一致的标签并推送
+git tag -a app-v1.0.1 -m "上位机 v1.0.1"
+git push origin app-v1.0.1
+```
+
+推送标签后 `.github/workflows/release-app.yml` 在 Windows 与 macOS 上分别打包、启动自检（主窗口、全部算法跑一张图并导出图表、命令行导出 PNG），全部通过后创建 Release 并上传两个安装包。标签与 `__version__` 不一致时直接失败。也可以在 Actions 页面手动运行该工作流，只打包不发布，安装包在运行页的 Artifacts 中。
+
+**本机打包**（只能打包当前平台）：
+
+```bash
+python -m venv .venv-build
+# Windows：.venv-build\Scripts\activate    macOS：source .venv-build/bin/activate
+python -m pip install -r tools/MazesTest/packaging/requirements-build.txt   # 国内可加 -i https://pypi.tuna.tsinghua.edu.cn/simple
+python tools/MazesTest/packaging/build.py --smoke-test
+```
+
+产物在 `dist/`（Windows 为 `.zip`，macOS 为 `.dmg`），`build/` 与 `dist/` 不提交。注意：用 Homebrew 的 Python 在 macOS 上打包时，安装包只能在与本机相同或更新的 macOS 上运行；正式发布以 GitHub Actions（官方 Python）的产物为准。
+
+| 文件 | 职责 |
+| --- | --- |
+| `packaging/launcher.py` | 打包版入口：同步数据目录、记录日志与启动错误、`MAZE_EXPLORER_SMOKE_TEST` 自检 |
+| `packaging/maze_app.spec` | PyInstaller 配置：收集依赖、附带源码与地图、生成文件清单、Windows 版本信息与 macOS Info.plist |
+| `packaging/build.py` | 打包、压缩为 zip / dmg、冒烟测试、检查发布标签、生成 Release 说明 |
+| `packaging/requirements-build.txt` | 固定版本的构建依赖 |
+| `packaging/make_icon.py` | 生成图标 `app/icon.png` |
+
 ## 显示策略内部状态（可选）
 
 策略可以额外实现 `debug_view()`，返回下面的字典（键都可以省略），应用会把它叠加显示：
@@ -102,6 +152,8 @@ def debug_view(self) -> dict:
 | `app/export.py` | 把画布渲染为 PNG / GIF，以及对比图拼接 |
 | `app/batch_tab.py` | 批量实验页：选择地图与算法、分批运行、导出结果（调用 `src/run_experiments.py`） |
 | `maze_app.py` | 启动入口和命令行批量导出 |
+| `app/__init__.py` | 版本号 `__version__`（唯一来源）、应用名称 |
+| `packaging/` | 打包为免安装版本，见上文“版本号与打包发布” |
 
 ## 说明
 

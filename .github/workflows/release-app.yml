@@ -1,0 +1,80 @@
+# 上位机打包发布：推送 app-v<版本号> 标签时，在 Windows 与 macOS 上打包免安装版本、启动自检，
+# 然后创建 GitHub Release 并上传安装包。也可以在 Actions 页面手动运行（只打包，结果在运行页的 Artifacts 中）。
+# 版本号来自 tools/MazesTest/app/__init__.py，标签不一致时直接失败。步骤说明见 tools/MazesTest/README.md。
+name: 上位机打包发布
+
+on:
+  push:
+    tags: ["app-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHONUTF8: "1"   # Windows 运行器的控制台编码不是 UTF-8，打印中文日志会出错
+
+jobs:
+  build:
+    name: 打包（${{ matrix.label }}）
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+          - os: macos-latest
+            label: macOS Apple 芯片
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/MazesTest/packaging/requirements-build.txt
+
+      - name: 安装构建依赖
+        run: python -m pip install -r tools/MazesTest/packaging/requirements-build.txt
+
+      - name: 检查标签与版本号一致
+        if: github.ref_type == 'tag'
+        run: python tools/MazesTest/packaging/build.py --check-tag "${{ github.ref_name }}"
+
+      - name: 打包并启动自检
+        run: python tools/MazesTest/packaging/build.py --smoke-test
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            dist/*.zip
+            dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    name: 发布到 GitHub Releases
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: 创建 Release 并上传安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 tools/MazesTest/packaging/build.py --release-notes
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --title "上位机 ${TAG#app-}" --notes-file dist/release-notes.md
+          fi

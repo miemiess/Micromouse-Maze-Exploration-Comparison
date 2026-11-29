@@ -259,6 +259,8 @@ class ExperimentRun:
 
 def _git_commit() -> str:
     """当前代码的 git 提交号；src、tools、mazes 有未提交改动时加 +dirty；无法获取时返回空字符串。"""
+    if not (ROOT / ".git").exists():  # 不是仓库（如打包版上位机的数据目录）：不调用 git，避免在 Windows 上弹出控制台窗口
+        return ""
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True,
                                 capture_output=True, timeout=10).stdout.strip()

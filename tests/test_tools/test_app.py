@@ -49,6 +49,16 @@ class AppTests(unittest.TestCase):
         self.window.close()
         self.tmp.cleanup()
 
+    def test_version_in_title_and_cli(self):
+        """窗口标题带版本号；--version 输出版本号后退出。"""
+        from app import __version__
+        self.assertIn(f"v{__version__}", self.window.windowTitle())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as ctx:
+            app_main(["--version"])
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertIn(__version__, out.getvalue())
+
     def test_rule_panel_shows_basic_plus_layers(self):
         """规则面板：基础规则为灰色单标签；叠加转弯代价后出现彩色层标签、公式，各页同步换色与指标。"""
         from unittest.mock import patch

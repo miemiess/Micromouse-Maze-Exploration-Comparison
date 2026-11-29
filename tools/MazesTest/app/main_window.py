@@ -6,9 +6,13 @@
 地图下拉框列出地图库 mazes/classic/ 中的全部地图（上位机与实验共用）。
 """
 
+import platform
+import sys
 from pathlib import Path
 
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6 import __version__ as PYSIDE_VERSION
+from PySide6.QtCore import QUrl, qVersion
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QLabel, QMainWindow,
                                QMessageBox, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
@@ -17,6 +21,7 @@ from maze_document import MapLibrary, MazeDocument, generate
 
 from core.rules import BASIC, Ruleset, parse_rule  # noqa: E402
 
+from . import APP_NAME, REPO_URL, __version__
 from .batch_tab import BatchTab
 from .rule_bar import RulePanel, chip_style
 from .tabs import CompareTab, EditorTab, RunTab
@@ -43,6 +48,18 @@ HELP_TEXT = """<h3>电脑鼠迷宫探索</h3>
 <p><b>地图编辑</b>：点击格子边缘加墙/拆墙，切换工具设置起点和目标；可新建、随机生成（记录种子）。</p>
 <p>新算法：在 src/ext/algorithms/ 中新建文件，按 src/core/algorithm_api.py 的接口写一个类，重启应用后自动出现在对应页面；
 实现可选的 debug_view() 即可显示距离、路线等内部状态（格式见 tools/MazesTest/README.md）。</p>"""
+
+
+def about_text() -> str:
+    """“关于”对话框的内容：版本号、运行方式、数据目录与运行环境。"""
+    mode = "打包版（无需安装 Python）" if getattr(sys, "frozen", False) else "源码运行"
+    return (f"<h3>电脑鼠迷宫探索 v{__version__}</h3>"
+            f"<p>{APP_NAME} · {mode}</p>"
+            f"<p><b>数据目录</b>：{ROOT}<br>地图库 mazes/、导出的图片和实验结果 results/、"
+            f"算法源码 src/ 都在这里（菜单“帮助 → 打开数据目录”）。</p>"
+            f"<p>Python {platform.python_version()} · Qt {qVersion()} · PySide6 {PYSIDE_VERSION}"
+            f" · {platform.system()} {platform.machine()}</p>"
+            f'<p>项目主页与新版本下载：<a href="{REPO_URL}">{REPO_URL}</a></p>')
 
 
 class MainWindow(QMainWindow):
@@ -139,13 +156,19 @@ class MainWindow(QMainWindow):
         quit_action.triggered.connect(self.close)
         help_action = QAction("使用说明", self, shortcut=QKeySequence.HelpContents)
         help_action.triggered.connect(lambda: QMessageBox.information(self, "使用说明", HELP_TEXT))
+        folder_action = QAction("打开数据目录", self)
+        folder_action.setToolTip("在文件管理器中打开地图库、导出结果和算法源码所在的目录")
+        folder_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT))))
+        about_action = QAction("关于", self)
+        about_action.setMenuRole(QAction.AboutRole)  # macOS 下放进应用菜单
+        about_action.triggered.connect(lambda: QMessageBox.about(self, f"关于 {APP_NAME}", about_text()))
 
         toolbar.addActions([import_action, export_action, save_action])
         file_menu = self.menuBar().addMenu("文件")
         file_menu.addActions([import_action, export_action, save_action])
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
-        self.menuBar().addMenu("帮助").addAction(help_action)
+        self.menuBar().addMenu("帮助").addActions([help_action, folder_action, about_action])
 
     # -- 规则 -------------------------------------------------------------
     def select_rule(self, rule: Ruleset | str) -> bool:
@@ -228,10 +251,10 @@ class MainWindow(QMainWindow):
             self._sync_maze()
 
     def _update_title(self) -> None:
-        """窗口标题显示地图 ID，有未保存修改时加 *。"""
+        """窗口标题显示版本号和地图 ID，有未保存修改时加 *。"""
         doc = self.document
         mark = " *" if doc and doc.dirty else ""
-        self.setWindowTitle(f"电脑鼠迷宫探索 — {doc.maze_id if doc else ''}{mark}"
+        self.setWindowTitle(f"电脑鼠迷宫探索 v{__version__} — {doc.maze_id if doc else ''}{mark}"
                             f"【{self.rule.title}】")
 
     # -- 当前地图 ---------------------------------------------------------

@@ -26,3 +26,7 @@ tmp/
 *.tmp
 *.log
 ~$*
+
+# 上位机打包产物（tools/MazesTest/packaging/build.py）；安装包发布在 GitHub Releases，不提交
+/build/
+/dist/

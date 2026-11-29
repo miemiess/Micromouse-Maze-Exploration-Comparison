@@ -3,6 +3,7 @@
 打开应用：
     python tools/MazesTest/maze_app.py                                   # 打开 地图库中的第一张地图
     python tools/MazesTest/maze_app.py mazes/classic/external_uk2011f.json
+    python tools/MazesTest/maze_app.py --version                         # 显示版本号
 
 批量导出（不显示窗口，默认输出到 results/local/figures/，不提交）：
     python tools/MazesTest/maze_app.py --export "mazes/classic/*.json"                       # 每张地图一张 PNG
@@ -19,12 +20,15 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtWidgets import QApplication
 
 from simulation import ROOT, Maze, Runner, discover_algorithms  # 先导入：把 src/ 加入路径
 
+from app import APP_NAME, __version__
 from core.rules import parse_rule  # noqa: E402
+
+ICON = Path(__file__).resolve().parent / "app" / "icon.png"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="电脑鼠迷宫探索桌面应用",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     parser.add_argument("maze", nargs="?", help="启动时打开的迷宫 JSON")
     parser.add_argument("--rule", default="basic", metavar="SPEC",
                         help="规则，默认 basic；如 turn_cost、turn_cost:weight=2、motion_time")
@@ -135,7 +140,10 @@ def main(argv: list[str] | None = None) -> int:
         return batch_generate(args)
 
     from app.main_window import MainWindow
-    app.setApplicationName("Micromouse Maze Explorer")
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    if ICON.is_file():
+        app.setWindowIcon(QIcon(str(ICON)))
     app.setStyle("Fusion")
     hints = app.styleHints()
     if hasattr(hints, "setColorScheme"):
