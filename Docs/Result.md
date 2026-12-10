@@ -223,6 +223,14 @@ V 为格子数（16×16 时为 256），E 为无墙的相邻边数（E ≤ 2V）
 
 两种方法在外部迷宫库的平均步数比接近，分别为 2.17 和 2.31。逐张比较 394 张外部地图，重复 A* 的步数更少、相同、更多的地图数分别为 179、94、121。
 
+**峰值内存（补充测量）**　按 2.3 节的补充测量，所有 6682 局中峰值最大只有 692 KiB。全部地图的中位数从低到高依次为：
+
+| 算法 | 重复 A* | A*（已知地图） | BFS（已知地图） | 沿墙法（左 / 右） | 先验增强重复 A* | 贪心 DFS | Flood-Fill | DFS | 随机游走 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 峰值内存中位数（KiB） | 160 | 200 | 217 | 218 / 219 | 229 | 236 | 250 | 328 | 506 |
+
+`tracemalloc` 记录的是整局所有 Python 对象的峰值，环境逐步记下的轨迹也算在内。同一算法内，峰值与步数的 Spearman 相关为 0.84～0.97，所以排序基本反映“走了多少步”：DFS 和随机游走偏高，主要是因为步数多。Flood-Fill 与重复 A* 步数相近，Flood-Fill 却高出约 90 KiB，可能是因为它每步都临时重建整张距离表。各算法自身的数据结构都是 O(V)（2.2 节），在 16×16 地图上内存不是区分算法的因素，地图变大后才需要考虑。这些数字依赖 Python 版本和对象开销，只能在同一环境下相对比较。
+
 **发现 4：不利用目标信息的 DFS 随环路增加而退化，目标启发式能扭转这一趋势。**
 DFS 的“步数 / 最短路”从无环迷宫的 7.35 恶化到 30% 环路时的 11.37：环路越多，最短路越短（平均从 33.4 降到 14.6），但 DFS 按固定方向顺序遍历，经常先钻进远离目标的区域。贪心 DFS 只改了一个排序规则，趋势正好相反：从 5.08 降到 2.03。这个消融对照说明**目标方向的启发式在开阔迷宫中价值很大**。在外部迷宫库上，贪心 DFS 在 277/394 张地图上少于 DFS，但仍有约 30% 的地图被“看起来离目标近”的方向误导进死路。
 
@@ -299,7 +307,7 @@ A* 与 BFS 找到的最短路长度完全相同（单位代价下必然如此）
 
 **① 加权 A*（已实现）**。变体 `turn_aware_astar_w2` 使用 f = g + 2h。在当前乐观地图上的一次搜索中，返回路线的代价至多为该图最优代价的两倍。整局探索会经历多次观测和重规划，累计代价需另行测量。X1 中，它在所有规则下扩展状态数都显著少于 w = 1（λ = 2 时平均 1188 对 1371，约少 13%），整局代价没有显著差异（3.7 节）。
 
-**② 两阶段问题中的有界提前停止**（D5，已实现：`src/ext/rules/two_phase.py`、`src/ext/algorithms/bounded_explore.py`；X3 已评估）：在“先探索、再冲刺”的规则下，只要冲刺路线足够好，探索就可以提前停止。
+**② 两阶段问题中的有界提前停止**（已实现：`src/ext/rules/two_phase.py`、`src/ext/algorithms/bounded_explore.py`；X3 已评估）：在“先探索、再冲刺”的规则下，只要冲刺路线足够好，探索就可以提前停止。
 
 **已有做法**：开源电脑鼠迷宫库 MicroMouse Maze Library（kerikun11，MIT 许可证）的探索算法分三段：
 
@@ -322,8 +330,8 @@ A* 与 BFS 找到的最短路长度完全相同（单位代价下必然如此）
 
 ### 3.4 感知层与控制层
 
-- **控制层（E1 已实现）**：用梯形速度曲线模拟加速和减速，给转弯设固定耗时，把“步数”换成更真实的“时间”。转弯代价 λ 可以从这个模型推出来，不用凭空设定。格长取 0.18 m，默认速度、加速度及转向用时是待实测校准的仿真假设。已有参考：MicroMouse Maze Library 在求最短路时提供按梯形加速列出“直走 n 格所需时间”的代价表，再加上转弯耗时；开源项目 Ariadne（akeanti，MIT 许可证）在“边 × 朝向”状态上用整数时间代价运行 Dijkstra，据其仿真结果，平滑转弯的计划在 200 张随机迷宫上只需原地转弯的 0.56 倍时间（该项目说明尚未在真实迷宫上验证）。
-- **感知层**：给每个传感器设定准确率 p，每面墙维护一个对数几率分数 S，观测到“有墙”时加上权重 w = ln(p / (1 − p))，观测到“没墙”时减去 w。准确率越高，单次读数提供的证据权重越大。E2 已实现这一融合方法。默认前、侧、后准确率分别为 0.95、0.90、0.85，均为待校准的仿真假设。X2 用 5 个噪声种子比较了置信度重规划与只信最近读数的消融（3.7 节）。
+- **控制层（已实现）**：用梯形速度曲线模拟加速和减速，给转弯设固定耗时，把“步数”换成更真实的“时间”。转弯代价 λ 可以从这个模型推出来，不用凭空设定。格长取 0.18 m，默认速度、加速度及转向用时是待实测校准的仿真假设。已有参考：MicroMouse Maze Library 在求最短路时提供按梯形加速列出“直走 n 格所需时间”的代价表，再加上转弯耗时；开源项目 Ariadne（akeanti，MIT 许可证）在“边 × 朝向”状态上用整数时间代价运行 Dijkstra，据其仿真结果，平滑转弯的计划在 200 张随机迷宫上只需原地转弯的 0.56 倍时间（该项目说明尚未在真实迷宫上验证）。
+- **感知层**：给每个传感器设定准确率 p，每面墙维护一个对数几率分数 S，观测到“有墙”时加上权重 w = ln(p / (1 − p))，观测到“没墙”时减去 w。准确率越高，单次读数提供的证据权重越大。这一融合方法已实现（`src/ext/algorithms/belief_astar.py`）。默认前、侧、后准确率分别为 0.95、0.90、0.85，均为待校准的仿真假设。X2 用 5 个噪声种子比较了置信度重规划与只信最近读数的消融（3.7 节）。
 - **碰撞策略（已实现）**：可以在首次撞墙时终止、撞墙后继续，或在累计达到上限时终止。可恢复碰撞消耗一次动作预算。电脑鼠留在原格，朝向更新为尝试方向，并获得该方向有墙的接触反馈。
 
 ### 3.5 现实因素与对应技术汇总
@@ -508,7 +516,7 @@ D* Lite 与重复 A* 都只按步数选路，路线与代价规则无关；在�
 
 ## 4. 新解决方案：先验增强的重复 A*（基础规则下）
 
-> 状态：**已实现并完成实验**（README 任务 C1 / C2）。设计细节、伪代码与证明见 [`Docs/basic/algorithm-design.md`](basic/algorithm-design.md)，代码 `src/basic/algorithms/prior_astar.py`；它与第 2 章的全部算法在**同一次实验**中运行，结果见 `results/basic/main/`（消融图 `figures/ablation_prior_astar.png`）。
+> 状态：**已实现并完成实验**。设计细节、伪代码与证明见 [`Docs/basic/algorithm-design.md`](basic/algorithm-design.md)，代码 `src/basic/algorithms/prior_astar.py`；它与第 2 章的全部算法在**同一次实验**中运行，结果见 `results/basic/main/`（消融图 `figures/ablation_prior_astar.png`）。
 >
 > **与已有工作的关系**：乐观假设与按需重规划来自重复 A*；柱子规则来自比赛规程（除目标区外没有 2×2 空地）；对不确定的边加代价是风险规避规划的常见思路。本组的工作是把它们放进同一个可消融的框架，并提出按在线估计的墙密度自适应调整惩罚。在完成文献核查前称为“本组提出的变体”，不宣称首创。
 
@@ -625,14 +633,18 @@ python tools/MazesTest/maze_app.py                       # 上位机：实时运
 | **ZHOU YING** | 基础算法登记与第三方源码阅读（B1）；扩展算法与规则层实现（E3：朝向 A* 及加权变体、D* Lite、前沿探索；可配置撞墙规则层）；扩展实验计划接入与配置预览；上位机版本管理、免安装打包流程与 CI 发布（Windows / macOS）；图文版报告自动构建工具 | `Docs/basic/algorithm-methods.md`、`src/ext/algorithms/`、`src/ext/rules/collision.py`、`tools/MazesTest/packaging/`、`Docs/report/build_report.py` |
 | **LI JI** | 算法文献与参考资料核查；实验结果数据与图表一致性复核；测试用例与边界场景验证；最终报告通读校对、英文翻译准备与答辩演示支持 | `Docs/Result.md`、`Docs/demo-guide.md`、`tests/` |
 
-## 参考文献（待核查）
+## 参考文献
 
-- E. F. Moore. The shortest path through a maze. 1959.（BFS 求迷宫最短路）
-- P. E. Hart, N. J. Nilsson, B. Raphael. A Formal Basis for the Heuristic Determination of Minimum Cost Paths. *IEEE Transactions on Systems Science and Cybernetics*, 1968.（A*）
-- S. Koenig, M. Likhachev. D* Lite. AAAI, 2002.（未知地形中的重复规划与增量重算）
+> 尚待核查的两项：比赛规程的具体版本（下文“电脑鼠比赛规程”一条），以及是否已有文献提出与 3.3 节相同的 ε 放宽。
+
+- E. F. Moore. The shortest path through a maze. In *Proceedings of the International Symposium on the Theory of Switching*, Part II, pp. 285–292. Harvard University Press, 1959.（BFS 求迷宫最短路）
+- P. E. Hart, N. J. Nilsson, B. Raphael. A Formal Basis for the Heuristic Determination of Minimum Cost Paths. *IEEE Transactions on Systems Science and Cybernetics*, 4(2): 100–107, 1968.（A*）
+- S. Koenig, M. Likhachev. D* Lite. In *Proceedings of the Eighteenth National Conference on Artificial Intelligence (AAAI-02)*, pp. 476–483, 2002.（未知地形中的重复规划与增量重算）
 - kerikun11. MicroMouse Maze Library（C++，MIT 许可证）. https://github.com/kerikun11/micromouse-maze-library ；算法说明：https://www.kerislab.jp/micromouse-maze-library/md_docs_algorithm.html （访问于 2026-11-19；三段式探索、未知墙视为墙的回程、梯形加速代价表）
 - akeanti. Ariadne（Python / C++，MIT 许可证）. https://github.com/akeanti/ariadne （访问于 2026-11-19；边 × 朝向状态上的时间最优 Dijkstra，结论来自仿真）
 - micromouseonline. micromouse_maze_tool（MIT 许可证）. https://github.com/micromouseonline/micromouse_maze_tool ，提交 12118e41（外部迷宫库的数据来源，转换说明见 `mazes/README.md`）
 - 电脑鼠比赛规程中关于迷宫结构的规定（除目标区外每根柱子至少连一面墙、目标区单入口），第 4 章柱子规则的依据；具体规程版本待核查。
-- I. Pohl. Heuristic search viewed as path finding in a graph. *Artificial Intelligence*, 1970.（加权 A*）
+- I. Pohl. Heuristic search viewed as path finding in a graph. *Artificial Intelligence*, 1(3–4): 193–204, 1970.（加权 A*）
+- ParameswaranSajeenthiran. FloodFill-Maze-Solver-Algorithm（Python，MIT 许可证）. https://github.com/ParameswaranSajeenthiran/FloodFill-Maze-Solver-Algorithm ，提交 5f9a614（2.1 节源码分析，只作思路参考）
+- A. Sakai 等. PythonRobotics. https://github.com/AtsushiSakai/PythonRobotics ，`PathPlanning/AStar/a_star.py`，提交 2916273（2.1 节源码分析；许可证引用前需核对仓库 LICENSE）
 - 沿墙法、DFS 回溯与 Flood-Fill 在电脑鼠领域为通用做法；第三方源码阅读记录见 [`Docs/basic/algorithm-methods.md`](basic/algorithm-methods.md) 第 5 节。

@@ -68,3 +68,4 @@ zhouying682 2026-11-30 新增最终报告图文版 Docs/report/：build_report.p
 2026-12-11 上位机（tools/MazesTest/）全面英文化并升级至 v1.1.0：新增 app/i18n.py 集中映射规则/算法/正式计划英文文案（保持 src/basic/ 冻结与 src/core/ 向后兼容），同步更新打包说明与测试，并使用 PyInstaller 构建并通过冒烟测试生成免安装 Windows 压缩包 dist/MicromouseMazeExplorer-v1.1.0-windows-x64.zip
 MA MINGYANG 2026-12-11 报告 Docs/Result.md 与 README.md 补充自研上位机替换原提案 MMS 的方案说明，完善 4 人小组成员名单（MA MINGYANG、HAN YUCHEN、ZHOU YING、LI JI）与分工贡献表，并勾选 README 收尾清单中的“贡献记录”
 MA MINGYANG 2026-12-11 报告 Docs/Result.md 2.1 节补充“第三方源码分析摘要”，汇总 Python Flood-Fill、PythonRobotics A* 等参考源码的设计差异与本组独立重构要点
+Claude 2026-12-11 对照课程要求补齐交付：修复 test_collision 在中文 Windows 下按 GBK 读 UTF-8 的测试问题；core.experiments 新增重复访问 / 转向分组图与峰值内存汇总列和 peak_memory.png（不测内存时输出格式不变）；新增补充测量 --plan basic_memory → results/basic/memory/（6682 局步数等指标与 basic/main 逐条一致，提交 11c40f7 干净）；报告 2.3 / 2.5 补充重复访问、转向与峰值内存，3.5 补充扩展算法复杂度表，去掉正文内部任务编号，参考文献补全经典文献出处；重新生成图文版（25 张图，39 页）；175 项测试通过

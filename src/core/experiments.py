@@ -570,9 +570,9 @@ def plot_all(result_dir: Path) -> list[Path]:
                  for r in measured], [r["median_peak_memory_kib"] for r in measured],
                 color=[REFERENCE_COLORS.get(r["algorithm"], _color(r["algorithm"], i))
                        for i, r in enumerate(measured)], height=0.6)
-        ax.set_xscale("log")
+        # 线性坐标从 0 开始：各算法差别不大，对数坐标会把小差别画成很长的柱子
         _style(ax, "Peak Python memory per run (tracemalloc, median, all maps)", "")
-        ax.set_xlabel("KiB (log scale; includes the environment's trajectory record)", color=INK)
+        ax.set_xlabel("KiB (includes the environment's trajectory record)", color=INK)
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         save(fig, "peak_memory.png")
 

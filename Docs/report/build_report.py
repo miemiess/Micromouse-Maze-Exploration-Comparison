@@ -99,6 +99,10 @@ INSERTS = [
             "没有柱子表示该组没有成功的运行，或均值为 0（递归回溯无环图上的乐观规划恰好走最短路）。"),
         Fig("turns", f"{BASIC_FIGS}/turns_by_group.png",
             "各地图组上探索算法每局的平均 90° 转向次数（成功运行，symlog 坐标）。DFS 按固定方向遍历，转向最多。")]),
+    Insert("这些数字依赖 Python 版本和对象开销", [
+        Fig("memory", "../../results/basic/memory/figures/peak_memory.png",
+            "补充测量：每局峰值 Python 内存的中位数（全部 514 张地图，tracemalloc，含环境记录的轨迹）。"
+            "所有算法都在 0.7 MiB 以内，排序主要反映步数多少。")]),
     Insert("**发现 5：启发式的效果取决于地图结构。**", [
         Fig("expanded", f"{BASIC_FIGS}/expanded_nodes.png",
             "已知地图参照算法的平均扩展节点数（两者找到的最短路长度相同）。外部迷宫库上 A* 只比 BFS 少扩展约 10%，"
@@ -141,7 +145,7 @@ INSERTS = [
         Fig("sunkai", "figures/routes_sunkai.png",
             "未知边惩罚降低最坏情况的例子：外部迷宫 sunkai 的最短路只有 14 步，重复 A* 被乐观假设反复误导，走了 394 步"
             "（28.1 倍）；先验增强重复 A* 偏向已确认的通路，只走了 98 步（7.0 倍）。")]),
-    Insert("## 参考文献（待核查）", before=True, items=[
+    Insert("## 参考文献", before=True, items=[
         "### 上位机界面（Python 概念验证）",
         "上位机（`tools/MazesTest/`，PySide6）与批量实验共用同一套环境、算法接口和统计代码，界面上的数字就是实验记录的数字。"
         "下面的截图由 `python Docs/report/build_report.py figures` 在无窗口模式下实际运行生成；免安装版本见仓库的 Releases。",

@@ -7,6 +7,7 @@
 | 目录 | 内容 |
 | --- | --- |
 | `basic/main/` | 基础规则实验 1（主对比）：514 张地图 × 13 个算法（含 C2 新方案 `prior_astar` 及 3 个消融变体），每组合重复 3 次；`figures/ablation_prior_astar.png` 为 C2 消融图。计划：[`Docs/basic/experiment-plan.md`](../Docs/basic/experiment-plan.md) |
+| `basic/memory/` | 峰值内存补充测量（计划冻结后新增，`--plan basic_memory`）：与实验 1 相同的地图与算法，每个组合 1 次，另跑 1 局用 `tracemalloc` 测峰值；步数等全部决策指标与 `basic/main/` 逐条相同。只用 `figures/peak_memory.png` 与 `summary.md` 中的峰值内存表；其余图与计时是单次运行的副产物，以 `basic/main/` 为准 |
 | `basic/randomness/` | 基础规则实验 2（随机性）：随机游走在 3 张核心迷宫上用种子 0～9 |
 | `basic/dev/` | C2 开发集（种子 101～110，不属于任何实验）：调参记录 `tuning.md`（`src/basic/dev_tuning.py`）；事后分析 `posthoc.md`（`src/basic/posthoc_stratified.py`，看过测试结果后做的，不是正式结论） |
 | `basic/demo/` | 基础规则演示图片与 GIF（[`Docs/demo-guide.md`](../Docs/demo-guide.md)） |
@@ -29,6 +30,7 @@
 - 有代价层时，追加 `rule`、`rule_cost`、`optimal_rule_cost`、`rule_cost_ratio`。参数以 `metadata.json` 中的 `rule.spec` 为准。
 - 上位机批量实验、扩展计划和开启碰撞恢复的实验导出 `actions` 与 `collisions`。命令行自选实验可加 `--collision-stats` 统一导出口径。汇总包含平均动作数、平均碰撞数和至少撞墙一次的运行比例。碰撞上限为 `null` 表示不限次数。
 - 基础结果的元数据记录了原始运行时的版本 `4e768cb+dirty`。复现时建议用 `--out` 输出到独立目录，便于比较原始产物与新产物。
+- 测峰值内存（`--memory` 或 `--plan basic_memory`）时，汇总追加 `median_peak_memory_kib`、`max_peak_memory_kib`，并画 `peak_memory.png`；内存为整局 Python 对象峰值，含环境记录的轨迹，不代表进程总内存。
 - 失败的运行保留状态与原因；`ratio` 等只与成功路径有关的指标留空，不填 0。
 - 计时只含算法自身，不含读图、绘图、动画与写盘；随机方法记录种子。
 - 未知地图探索与已知地图规划（参照）分开统计，不混排。
