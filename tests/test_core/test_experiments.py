@@ -79,6 +79,27 @@ class ExperimentTests(unittest.TestCase):
         figure.unlink()
         main(["--plot", str(out)])  # 只从 summary.csv 重画图表
         self.assertTrue(figure.exists())
+        for name in ("repeat_visits_by_group.png", "turns_by_group.png"):
+            self.assertTrue((out / "figures" / name).exists(), name)
+        # 未测内存：不写内存列、不画内存图（与 basic-rules-v1 的输出格式相同）
+        with (out / "summary.csv").open(encoding="utf-8") as f:
+            self.assertNotIn("median_peak_memory_kib", f.readline())
+        self.assertFalse((out / "figures" / "peak_memory.png").exists())
+
+    def test_memory_summary_and_figure(self):
+        """measure_memory 时汇总峰值内存（KiB）并画 peak_memory.png；步数与不测内存时相同。"""
+        run = ExperimentRun(CORE[:1], ["dfs", "bfs"], seeds=[0], measure_memory=True)
+        run.run_all()
+        plain = ExperimentRun(CORE[:1], ["dfs", "bfs"], seeds=[0])
+        plain.run_all()
+        self.assertEqual([r["steps"] for r in run.rows], [r["steps"] for r in plain.rows])
+        self.assertTrue(all(r["peak_memory_bytes"] > 0 for r in run.rows))
+        out = write_outputs(run, self.out / "mem")
+        with (out / "summary.csv").open(encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertTrue(all(float(r["median_peak_memory_kib"]) > 0 for r in rows))
+        self.assertIn("峰值内存", (out / "summary.md").read_text(encoding="utf-8"))
+        self.assertTrue((out / "figures" / "peak_memory.png").exists())
 
     def test_command_line(self):
         """命令行可以指定地图、算法、种子并导出到指定目录。"""

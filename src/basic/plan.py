@@ -3,9 +3,12 @@
 实验 1（main）：外部迷宫库全部地图（external_*）+ 120 张测试集生成地图，13 个算法
     （9 个已有算法 + C2 新方案 prior_astar 及其 3 个消融变体）；
 实验 2（randomness）：3 张核心地图，随机游走 10 个种子。
+补充测量（basic_memory，冻结后新增，不属于 --plan basic）：与实验 1 相同的地图与算法，只运行 1 次，
+    另用 tracemalloc 测每局峰值内存；内存与决策无关，不改变实验 1 的任何结果。
 开发集（种子 101～110 的 120 张生成地图）只用于 C2 调参（src/basic/dev_tuning.py），不进入任何实验。
 
 运行：python src/run_experiments.py --plan basic   → results/basic/main、results/basic/randomness
+      python src/run_experiments.py --plan basic_memory → results/basic/memory
 """
 
 from pathlib import Path
@@ -54,5 +57,11 @@ def build_plan() -> list[ExperimentRun]:
     ]
 
 
+def build_memory_plan() -> list[ExperimentRun]:
+    """补充测量：实验 1 的地图与算法，只运行 1 次并测峰值内存（计时以实验 1 为准）。"""
+    return [ExperimentRun(test_maps(), MAIN_ALGORITHMS, seeds=[0], repeats=1, measure_memory=True,
+                          experiment="memory")]
+
+
 # 计划注册：core.experiments 通过它找到 --plan basic，结果写到 results/basic/。
-PLANS = {"basic": (build_plan, "basic")}
+PLANS = {"basic": (build_plan, "basic"), "basic_memory": (build_memory_plan, "basic/memory")}

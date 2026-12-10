@@ -122,7 +122,7 @@ class CollisionTests(unittest.TestCase):
                 row = next(csv.DictReader(f))
             self.assertEqual(row["actions"], row["steps"])
             self.assertEqual(row["collisions"], "0")
-            meta = json.loads((Path(out) / "metadata.json").read_text())["rule"]
+            meta = json.loads((Path(out) / "metadata.json").read_text(encoding="utf-8"))["rule"]
             self.assertEqual(meta["spec"], spec)
             self.assertEqual(meta["collision_limit"], 3)
 
