@@ -30,3 +30,6 @@ tmp/
 # 上位机打包产物（tools/MazesTest/packaging/build.py）；安装包发布在 GitHub Releases，不提交
 /build/
 /dist/
+
+# 提交用文件（上位机安装包与最终报告的本地副本），不提交
+/upload/

@@ -73,3 +73,4 @@ MA MINGYANG 2026-12-11 在干净提交 fc81d61 上重跑正式基础实验（--p
 MA MINGYANG 2026-12-11 完成最终报告中文定稿：核实 IEEE Micromouse 规程与 PythonRobotics MIT 许可证并清理全部草稿/待核查标记，表 2/表 3 计时与干净提交 fc81d61 同步，重新生成图文版 Docs/report/Result_with_figures.md（25 图）与 Result_with_figures.pdf（5.4 MiB），更新 README 收尾清单
 MA MINGYANG 2026-12-11 完成英文最终报告翻译与导出：Docs/Final_report.md 与 Docs/Final_report.pdf，更新 README 收尾清单
 Claude 2026-12-11 最终检查后修复遗留问题：英文报告 Docs/Final_report.md 与中文定稿核对并修正（2.5 峰值内存表错位与无出处数字、2.3 运行时长、3.7/发现 7～14/4.5/4.6 等漏译的细节与限定）；build_report.py 新增英文图文版（--lang en → Docs/report/Final_report_with_figures.md/.pdf，21 图）与英文定稿排版（--lang en_text → Docs/Final_report.pdf），路线图分中英文标题，Windows 无窗口截图字体修复，中文版上位机小节移到第 7 章前并按英文界面更新图注；上位机批量页按钮“Run & Export”的 & 被当作快捷键显示为下划线，已转义；重新生成全部插图；176 项测试通过
+Claude 2026-12-11 发布上位机 v1.1.0（英文界面，含批量页按钮修复）：推送标签 app-v1.1.0，GitHub Actions 在 Windows / macOS 打包并通过启动自检后发布 Release；安装包与英文图文版报告复制到本地 upload/（不提交，已加入 .gitignore）
