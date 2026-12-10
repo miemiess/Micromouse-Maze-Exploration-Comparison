@@ -124,7 +124,7 @@ def export_gif(maze: Maze, make_strategy, path: str | Path, *, seed: int | None 
     try:
         from PIL import Image
     except ImportError as exc:
-        raise RuntimeError("导出 GIF 需要 Pillow：pip install -r requirements.txt") from exc
+        raise RuntimeError("Exporting GIF requires Pillow: pip install -r requirements.txt") from exc
 
     total = Runner(maze, make_strategy(), seed=seed, max_steps=max_steps, rule=rule).run().decision
     every = every or max(1, math.ceil(total / MAX_GIF_FRAMES))

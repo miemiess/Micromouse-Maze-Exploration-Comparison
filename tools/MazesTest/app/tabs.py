@@ -22,38 +22,39 @@ from simulation import ROOT, AlgorithmInfo, Direction, Maze, Runner  # 先导入
 from maze_document import GENERATORS, MazeDocument, generate
 
 from core.rules import BASIC, Ruleset  # noqa: E402
+from .i18n import algorithm_doc, layer_formula, layer_summary, layer_title, rule_title
 from .rule_bar import populate_algorithm_combo, tinted, update_algorithms
 from .export import export_gif, render_image, save_png, snapshot_title, tile_images
 from .maze_view import MazeView, ViewOptions
 
-FIGURE_DIR = ROOT / "results" / "local" / "figures"  # 上位机导出的图片，不提交
+FIGURE_DIR = ROOT / "results" / "local" / "figures"  # Exported figures (untracked)
 
-# 每秒决策次数的档位。
+# Decision speed steps (decisions per second).
 SPEEDS = [1, 2, 4, 8, 15, 30, 60, 120, 300, 1000]
 
-STATUS_TEXT = {"running": "运行中", "success": "到达目标", "no_path": "无路可走",
-               "loop_detected": "陷入循环",
-               "budget_exceeded": "超出步数预算", "timeout": "计算超时",
-               "collision_limit": "达到撞墙上限", "invalid_action": "非法动作", "error": "策略异常"}
+STATUS_TEXT = {"running": "Running", "success": "Goal Reached", "no_path": "No Path",
+               "loop_detected": "Loop Detected",
+               "budget_exceeded": "Budget Exceeded", "timeout": "Timed Out",
+               "collision_limit": "Collision Limit", "invalid_action": "Invalid Action", "error": "Strategy Error"}
 
-DIRECTION_TEXT = {Direction.NORTH: "北 N", Direction.EAST: "东 E",
-                  Direction.SOUTH: "南 S", Direction.WEST: "西 W"}
+DIRECTION_TEXT = {Direction.NORTH: "North (N)", Direction.EAST: "East (E)",
+                  Direction.SOUTH: "South (S)", Direction.WEST: "West (W)"}
 
-# 统计项：(显示名, Snapshot.stats 中的键)。
-STAT_ROWS = [("状态", "status"), ("决策次数", "decisions"), ("移动步数", "steps"), ("撞墙次数", "collisions"), ("已用动作", "actions"),
-             ("90° 转向", "turns_90"), ("重复访问", "repeat_visits"),
-             ("覆盖率", "coverage"), ("已观测墙", "observed_walls"),
-             ("计算时间", "compute_seconds")]
+# Statistics rows: (display label, key in Snapshot.stats).
+STAT_ROWS = [("Status", "status"), ("Decisions", "decisions"), ("Steps", "steps"), ("Collisions", "collisions"), ("Actions", "actions"),
+             ("90° Turns", "turns_90"), ("Repeat Visits", "repeat_visits"),
+             ("Coverage", "coverage"), ("Observed Walls", "observed_walls"),
+             ("Compute Time", "compute_seconds")]
 
-# 已知地图规划器额外显示的统计项（来自规划器的 stats()）。
-KNOWN_MAP_STAT_ROWS = [("扩展节点", "expanded_nodes")]
+# Extra statistics for known-map planners.
+KNOWN_MAP_STAT_ROWS = [("Expanded Nodes", "expanded_nodes")]
 
-# 扩展规则（有代价层）时显示的规则指标：(显示名, 键)。rule_cost 来自 Runner；其余由页面计算。
-RULE_STAT_ROWS = [("规则代价", "rule_cost"), ("规则最优代价", "optimal_rule_cost"),
-                  ("代价 / 最优", "rule_cost_ratio")]
-# 两阶段规则（flow 层）运行结束后的指标，来自 Runner.summary（运行中显示 "-"）。
-FLOW_STAT_ROWS = [("探索代价（含返回）", "explore_cost"), ("冲刺代价", "sprint_cost"),
-                  ("冲刺 / 最优", "sprint_ratio"), ("成绩", "total_score")]
+# Rule metrics for cost layers: (display label, key).
+RULE_STAT_ROWS = [("Rule Cost", "rule_cost"), ("Optimal Rule Cost", "optimal_rule_cost"),
+                  ("Cost / Optimal", "rule_cost_ratio")]
+# Two-phase flow metrics after completion.
+FLOW_STAT_ROWS = [("Explore Cost (incl. return)", "explore_cost"), ("Sprint Cost", "sprint_cost"),
+                  ("Sprint / Optimal", "sprint_ratio"), ("Total Score", "total_score")]
 
 
 def format_cost(rule: Ruleset, value) -> str:
@@ -83,11 +84,11 @@ def has_rule_metrics(rule: Ruleset) -> bool:
 
 
 def algorithm_description(info, rule: Ruleset) -> str:
-    """算法说明行：扩展算法带 [EXT]，为当前规则设计的算法带“为 … 设计”。"""
+    """Algorithm summary line: [EXT] tag for extended algorithms and active-rule badge."""
     tags = (["[EXT]"] if info.layer == "ext" else []) \
-        + ([f"为{'、'.join(l.title for l in rule.layers if l.key in info.designed_for)}设计"]
+        + ([f"[Designed for {', '.join(layer_title(l) for l in rule.layers if l.key in info.designed_for)}]"]
            if info.designed_for_rule(rule) else [])
-    return " ".join([*tags, f"{info.module} · {info.doc}"])
+    return " ".join([*tags, f"{info.module} · {algorithm_doc(info)}"])
 
 
 def rule_box_style(rule: Ruleset) -> str:
@@ -219,23 +220,23 @@ class ControlBox(QGroupBox):
     settingsChanged = Signal()
 
     def __init__(self, controller: RunController, parent=None):
-        """创建控件并连接到 controller。"""
-        super().__init__("运行控制", parent)
+        """Create run controls connected to controller."""
+        super().__init__("Run Controls", parent)
         self.controller = controller
 
         self.seed = QSpinBox(minimum=-1, maximum=10**6, value=-1)
-        self.seed.setSpecialValueText("无")
-        self.seed.setToolTip("传给策略的随机种子；确定性算法会忽略它")
+        self.seed.setSpecialValueText("None")
+        self.seed.setToolTip("Random seed passed to the strategy; deterministic algorithms ignore it")
         self.budget = QSpinBox(minimum=0, maximum=10**6, value=0, singleStep=100)
-        self.budget.setSpecialValueText("默认 (20 × 格子数)")
+        self.budget.setSpecialValueText("Default (20 × cells)")
         self.seed.valueChanged.connect(lambda _value: self.settingsChanged.emit())
         self.budget.valueChanged.connect(lambda _value: self.settingsChanged.emit())
 
         buttons = QHBoxLayout()
-        self.reset_button = QPushButton("⟲ 重置")
-        self.step_button = QPushButton("⏭ 单步")
-        self.play_button = QPushButton("▶ 运行")
-        self.end_button = QPushButton("⏩ 跑完")
+        self.reset_button = QPushButton("⟲ Reset")
+        self.step_button = QPushButton("⏭ Step")
+        self.play_button = QPushButton("▶ Run")
+        self.end_button = QPushButton("⏩ Finish")
         for button, slot in ((self.reset_button, controller.reset),
                              (self.step_button, controller.step_once),
                              (self.play_button, controller.toggle),
@@ -243,7 +244,7 @@ class ControlBox(QGroupBox):
             button.clicked.connect(slot)
             buttons.addWidget(button)
         controller.playingChanged.connect(
-            lambda playing: self.play_button.setText("⏸ 暂停" if playing else "▶ 运行"))
+            lambda playing: self.play_button.setText("⏸ Pause" if playing else "▶ Run"))
 
         self.speed = QSlider(Qt.Horizontal, minimum=0, maximum=len(SPEEDS) - 1, value=3)
         self.speed_label = QLabel()
@@ -254,46 +255,42 @@ class ControlBox(QGroupBox):
         speed_row.addWidget(self.speed_label)
 
         form = QFormLayout(self)
-        form.addRow("随机种子", self.seed)
-        form.addRow("动作预算", self.budget)
+        form.addRow("Random Seed", self.seed)
+        form.addRow("Action Budget", self.budget)
         form.addRow(buttons)
-        form.addRow("速度", speed_row)
+        form.addRow("Speed", speed_row)
 
     def seed_value(self) -> int | None:
-        """当前种子；"无" 时为 None。"""
+        """Current seed, or None when set to 'None'."""
         return None if self.seed.value() < 0 else self.seed.value()
 
     def budget_value(self) -> int | None:
-        """当前动作预算；"默认" 时为 None。"""
+        """Current action budget, or None when set to 'Default'."""
         return self.budget.value() or None
 
     def _speed_changed(self, level: int) -> None:
-        """更新速度档位和文字。"""
+        """Update speed level and label."""
         self.controller.set_speed(level)
-        self.speed_label.setText(f"{SPEEDS[level]} 步/秒")
+        self.speed_label.setText(f"{SPEEDS[level]} steps/s")
 
 
 class DisplayBox(QGroupBox):
-    """显示选项复选框。
-
-    Signals:
-        changed(ViewOptions): 任一选项改变。
-    """
+    """Display option checkboxes."""
 
     changed = Signal(object)
 
-    _ITEMS = [("fog", "迷雾模式（只显示电脑鼠已观测到的墙）"),
-              ("plan", "规划路线（紫色虚线）"),
-              ("cell_text", "格子文字（距离 / 访问顺序）"),
-              ("cell_color", "策略着色（如 DFS 当前分支）"),
-              ("path", "已走路径"),
-              ("known_walls", "策略认知墙（橙色点线）"),
-              ("turns", "转弯点（扩展规则：规则色圆环，掉头为双环）"),
-              ("rule_optimal", "规则最优路线（扩展规则：规则色点划线）")]
+    _ITEMS = [("fog", "Fog Mode (show only observed walls)"),
+              ("plan", "Planned Route (purple dashed)"),
+              ("cell_text", "Cell Text (distance / visit order)"),
+              ("cell_color", "Strategy Shading (e.g., DFS stack)"),
+              ("path", "Traversed Path"),
+              ("known_walls", "Strategy Known Walls (orange dotted)"),
+              ("turns", "Turn Points (extended: colored rings, double for 180°)"),
+              ("rule_optimal", "Rule-Optimal Path (extended: dash-dot line)")]
 
     def __init__(self, parent=None):
-        """按 ViewOptions 的默认值创建复选框。"""
-        super().__init__("显示", parent)
+        """Create checkboxes using ViewOptions defaults."""
+        super().__init__("Display", parent)
         defaults = ViewOptions()
         layout = QVBoxLayout(self)
         self.boxes = {}
@@ -302,10 +299,10 @@ class DisplayBox(QGroupBox):
             box.toggled.connect(lambda _checked: self.changed.emit(self.options()))
             layout.addWidget(box)
             self.boxes[key] = box
-        legend = QLabel("图例：<span style='color:#1f1f1f'>■</span> 已观测墙 "
-                        "<span style='color:#b0b0b0'>■</span> 未观测墙 "
-                        "<span style='color:#e63946'>■</span> 刚发现的墙 "
-                        "<span style='color:#d62828'>▲</span> 电脑鼠")
+        legend = QLabel("Legend: <span style='color:#1f1f1f'>■</span> Observed wall "
+                        "<span style='color:#b0b0b0'>■</span> Unseen wall "
+                        "<span style='color:#e63946'>■</span> Newly discovered "
+                        "<span style='color:#d62828'>▲</span> Mouse")
         legend.setWordWrap(True)
         layout.addWidget(legend)
 
@@ -328,12 +325,12 @@ def run_with_wait_cursor(parent, action, done_message: str) -> None:
         path = action()
     except (OSError, RuntimeError, ValueError) as exc:
         QApplication.restoreOverrideCursor()
-        QMessageBox.warning(parent, "导出失败", str(exc))
+        QMessageBox.warning(parent, "Export Failed", str(exc))
         return
     QApplication.restoreOverrideCursor()
     window = parent.window()
     if hasattr(window, "statusBar"):
-        window.statusBar().showMessage(f"{done_message}：{path}", 8000)
+        window.statusBar().showMessage(f"{done_message}: {path}", 8000)
 
 
 def side_panel(*widgets, width: int = 370) -> QScrollArea:
@@ -386,7 +383,7 @@ class RunTab(QWidget):
         self.message.setStyleSheet("color:#c0392b")
         self.message.hide()
 
-        algo_box = QGroupBox("已知地图算法" if known_map else "探索算法（未知地图）")
+        algo_box = QGroupBox("Known-Map Planner" if known_map else "Exploration Algorithm (Unknown Map)")
         self.algorithm = QComboBox()
         populate_algorithm_combo(self.algorithm, strategies, self.rule)
         self.algorithm.currentTextChanged.connect(self.rebuild)
@@ -394,7 +391,7 @@ class RunTab(QWidget):
         self.description.setStyleSheet("color:#555")
         algo_layout = QVBoxLayout(algo_box)
         if known_map:
-            note = QLabel("一开始就拿到完整地图，用作参照；与探索算法分开比较，不进入同屏对比。")
+            note = QLabel("Receives the full maze upfront as an optimal reference; evaluated separately from exploration algorithms.")
             note.setWordWrap(True)
             note.setStyleSheet("color:#d68910")
             algo_layout.addWidget(note)
@@ -406,14 +403,14 @@ class RunTab(QWidget):
         self.display = DisplayBox()
         self.display.changed.connect(self.view.set_options)
 
-        stats_box = QGroupBox("统计")
+        stats_box = QGroupBox("Statistics")
         stats_form = QFormLayout(stats_box)
         self.stat_labels = {}
         for title, key in STAT_ROWS + (KNOWN_MAP_STAT_ROWS if known_map else []):
             self.stat_labels[key] = QLabel("-")
             stats_form.addRow(title, self.stat_labels[key])
 
-        # 规则指标：只在扩展规则（有代价层）时显示，边框为规则颜色。
+        # Rule metrics: shown only when a cost or flow layer is active.
         self.rule_box = QGroupBox()
         rule_form = QFormLayout(self.rule_box)
         self.rule_formula = QLabel(wordWrap=True)
@@ -425,18 +422,18 @@ class RunTab(QWidget):
         self.rule_box.hide()
         self._optimal: tuple[float, list] | None = None
 
-        log_box = QGroupBox("事件")
+        log_box = QGroupBox("Event Log")
         self.log = QPlainTextEdit(readOnly=True)
         self.log.setMaximumBlockCount(1000)
         self.log.setMinimumHeight(140)
         QVBoxLayout(log_box).addWidget(self.log)
 
-        export_box = QGroupBox("导出")
+        export_box = QGroupBox("Export")
         export_row = QHBoxLayout(export_box)
-        png_button = QPushButton("当前画面 PNG…")
+        png_button = QPushButton("Current View PNG...")
         png_button.clicked.connect(self.export_png)
-        gif_button = QPushButton("完整过程 GIF…")
-        gif_button.setToolTip("按当前算法、种子、预算和显示选项从头运行一次并录制")
+        gif_button = QPushButton("Full Run GIF...")
+        gif_button.setToolTip("Run from start with current algorithm, seed, budget, and display options and record as GIF")
         gif_button.clicked.connect(self.export_gif)
         export_row.addWidget(png_button)
         export_row.addWidget(gif_button)
@@ -456,14 +453,14 @@ class RunTab(QWidget):
         cost, flow = rule.cost_layer, rule.layer("flow")
         self.rule_box.setVisible(has_rule_metrics(rule))
         if has_rule_metrics(rule):
-            self.rule_box.setTitle(f"规则指标 · {rule.title}")
+            self.rule_box.setTitle(f"Rule Metrics · {rule_title(rule)}")
             self.rule_box.setStyleSheet(rule_box_style(rule))
-            text = "<br>".join(x for x in (cost.formula if cost else "", flow.summary if flow else "") if x)
+            text = "<br>".join(x for x in (layer_formula(cost) if cost else "", layer_summary(flow) if flow else "") if x)
             self.rule_formula.setText(f"<b style='color:{rule.color}'>{text}</b>")
         self.rebuild()
 
     def set_maze(self, maze: Maze | None, message: str = "") -> None:
-        """切换地图并重新开始；maze 为 None 时显示 message 并禁用运行。"""
+        """Switch map and restart; if maze is None, display message."""
         self.maze = maze
         self.message.setText(message)
         self.message.setVisible(maze is None)
@@ -471,10 +468,10 @@ class RunTab(QWidget):
         self.rebuild()
 
     def rebuild(self) -> None:
-        """按当前地图、算法、种子和预算新建 Runner。"""
+        """Create a fresh Runner for the current map, algorithm, seed, and budget."""
         name = self.algorithm.currentData()
         info = self.strategies.get(name)
-        self.description.setText(algorithm_description(info, self.rule) if info else "没有这一类算法")
+        self.description.setText(algorithm_description(info, self.rule) if info else "No algorithms available")
         self.log.clear()
         if self.maze is None or info is None:
             self.runner = None
@@ -487,40 +484,40 @@ class RunTab(QWidget):
         try:
             self.runner = Runner(self.maze, info.create(), seed=self.controls.seed_value(),
                                  rule=self.rule, max_steps=self.controls.budget_value())
-        except Exception as exc:  # 策略构造函数出错
+        except Exception as exc:
             self.runner = None
             self.controller.set_runners([])
-            self.log.appendPlainText(f"无法创建策略 {name}: {exc}")
+            self.log.appendPlainText(f"Failed to instantiate strategy {name}: {exc}")
             return
         self.log.appendPlainText(
-            f"地图 {self.maze.maze_id}，算法 {name}，预算 {self.runner.env.max_steps} 步，规则：{self.rule.title}")
+            f"Map {self.maze.maze_id}, algorithm {name}, budget {self.runner.env.max_steps} steps, rule: {rule_title(self.rule)}")
         self.controller.set_runners([self.runner])
 
     def export_png(self) -> None:
-        """把当前画面（含当前显示选项）导出为高分辨率 PNG。"""
+        """Export the current canvas (with active display options) to a PNG image."""
         if self.runner is None:
             return
         snap = self.runner.snapshot()
-        path = ask_save_path(self, "导出 PNG",
+        path = ask_save_path(self, "Export PNG",
                              f"{self.maze.maze_id}_{self.runner.name}_step{snap.stats['steps']}.png",
-                             "PNG 图片 (*.png)")
+                             "PNG Image (*.png)")
         if path:
             run_with_wait_cursor(self, lambda: save_png(render_image(
                 self.maze, snap, options=self.display.options(),
-                title=snapshot_title(self.maze, self.runner.name, snap, self.rule), rule=self.rule), path), "已导出")
+                title=snapshot_title(self.maze, self.runner.name, snap, self.rule), rule=self.rule), path), "Exported")
 
     def export_gif(self) -> None:
-        """按当前设置从头运行一次，把完整过程导出为 GIF。"""
+        """Run from start with current settings and export the full animation as a GIF."""
         info = self.strategies.get(self.algorithm.currentData())
         if self.maze is None or info is None:
             return
-        path = ask_save_path(self, "导出 GIF", f"{self.maze.maze_id}_{info.name}.gif",
-                             "GIF 动画 (*.gif)")
+        path = ask_save_path(self, "Export GIF", f"{self.maze.maze_id}_{info.name}.gif",
+                             "GIF Animation (*.gif)")
         if path:
             run_with_wait_cursor(self, lambda: export_gif(
                 self.maze, info.create, path, seed=self.controls.seed_value(),
                 rule=self.rule, max_steps=self.controls.budget_value(), options=self.display.options()),
-                "已导出")
+                "Exported")
 
     def _on_advanced(self, batches) -> None:
         """记录本次推进中的事件，并用最后一个快照刷新画面和统计。"""
@@ -540,40 +537,40 @@ class RunTab(QWidget):
                 label.setText(values[key])
 
     def _log_events(self, snap) -> None:
-        """把"被墙挡住后重新规划"、"试图穿墙"、"运行结束"等事件写入日志。"""
+        """Log replanning, wall collisions, and run completion events."""
         prefix = f"[{snap.stats['steps']:>4}] {snap.position}"
         if snap.replanned:
             cause = self._pending_walls
             self.log.appendPlainText(
-                f"{prefix} 上一格发现 {len(cause)} 面新墙 → 路线重新规划" if cause
-                else f"{prefix} 路线重新规划")
+                f"{prefix} Discovered {len(cause)} new wall(s) on previous cell → Route replanned" if cause
+                else f"{prefix} Route replanned")
         if snap.blocked:
-            self.log.appendPlainText(f"{prefix} 试图向 {snap.blocked[1].value} 撞墙")
+            self.log.appendPlainText(f"{prefix} Attempted to hit wall toward {snap.blocked[1].value}")
         if snap.status != "running" and snap.decision > 0:
             stats = snap.stats
             self.log.appendPlainText(
-                f"结束：{STATUS_TEXT.get(snap.status, snap.status)}；{stats['steps']} 步，"
-                f"{stats['turns_90']} 次转向，{stats['repeat_visits']} 次重复访问，"
-                f"覆盖 {stats['coverage']:.0%}"
-                + (f"；规则代价 {format_cost(self.rule, stats.get('rule_cost'))}" if self.rule.cost_layer else ""))
+                f"Finished: {STATUS_TEXT.get(snap.status, snap.status)}; {stats['steps']} steps, "
+                f"{stats['turns_90']} turns, {stats['repeat_visits']} repeat visits, "
+                f"coverage {stats['coverage']:.0%}"
+                + (f"; rule cost {format_cost(self.rule, stats.get('rule_cost'))}" if self.rule.cost_layer else ""))
             if self.runner and self.runner.error:
                 self.log.appendPlainText(self.runner.error)
             if self.runner and getattr(self.runner.algorithm, "loop_detected", False):
-                self.log.appendPlainText("原因：回到了走过的（位置, 朝向），之后会无限重复，判定陷入循环")
+                self.log.appendPlainText("Reason: returned to a previously visited (position, heading) state; loop detected.")
 
 
-# ====================================================================== 同屏对比
+# ====================================================================== Side-by-Side Compare
 
 class CompareTab(QWidget):
-    """同一张地图上多个算法同步运行，并排显示并用表格对比统计。"""
+    """Run multiple algorithms simultaneously on the same map and compare statistics."""
 
     MAX_ALGORITHMS = 4
-    COLUMNS = [("算法", None), ("状态", "status"), ("移动步数", "steps"), ("撞墙次数", "collisions"), ("已用动作", "actions"),
-               ("90° 转向", "turns_90"), ("重复访问", "repeat_visits"),
-               ("覆盖率", "coverage"), ("计算时间", "compute_seconds")]
+    COLUMNS = [("Algorithm", None), ("Status", "status"), ("Steps", "steps"), ("Collisions", "collisions"), ("Actions", "actions"),
+               ("90° Turns", "turns_90"), ("Repeat Visits", "repeat_visits"),
+               ("Coverage", "coverage"), ("Compute Time", "compute_seconds")]
 
     def __init__(self, strategies: dict[str, AlgorithmInfo], parent=None):
-        """创建算法勾选列表、运行控制、显示选项、画布网格和统计表。"""
+        """Create algorithm checklist, controls, display options, canvas grid, and summary table."""
         super().__init__(parent)
         self.rule = BASIC
         self.strategies = strategies
@@ -583,7 +580,7 @@ class CompareTab(QWidget):
         self.controller = RunController(self)
         self.controller.advanced.connect(self._on_advanced)
 
-        algo_box = QGroupBox(f"参与对比的算法（最多 {self.MAX_ALGORITHMS} 个）")
+        algo_box = QGroupBox(f"Algorithms to Compare (max {self.MAX_ALGORITHMS})")
         self.algorithms = QListWidget()
         self.algorithms.setSelectionMode(QAbstractItemView.NoSelection)
         for i, name in enumerate(strategies):
@@ -624,7 +621,7 @@ class CompareTab(QWidget):
         splitter.setStretchFactor(0, 5)
         splitter.setStretchFactor(1, 1)
 
-        export_button = QPushButton("导出对比图 PNG…")
+        export_button = QPushButton("Export Comparison PNG...")
         export_button.clicked.connect(self.export_png)
 
         layout = QHBoxLayout(self)
@@ -632,12 +629,12 @@ class CompareTab(QWidget):
         layout.addWidget(side_panel(algo_box, self.controls, self.display, export_button))
 
     def export_png(self) -> None:
-        """把所有算法的当前画面拼成一张对比图导出。"""
+        """Tile all active algorithm views into a single comparison PNG."""
         if not self.runners:
             return
         names = "_vs_".join(r.name for r in self.runners)
-        path = ask_save_path(self, "导出对比图", f"{self.maze.maze_id}_{names}.png",
-                             "PNG 图片 (*.png)")
+        path = ask_save_path(self, "Export Comparison", f"{self.maze.maze_id}_{names}.png",
+                             "PNG Image (*.png)")
         if not path:
             return
 
@@ -647,13 +644,13 @@ class CompareTab(QWidget):
                                    rule=self.rule)
                       for r in self.runners]
             return save_png(tile_images(images, 1 if len(images) == 1 else 2), path)
-        run_with_wait_cursor(self, build, "已导出")
+        run_with_wait_cursor(self, build, "Exported")
 
     def set_rule(self, rule: Ruleset) -> None:
-        """切换规则：更新可用算法与表格列（扩展规则下加“规则代价”，并按它评最优），重新运行。"""
+        """Switch rule: update enabled algorithms and table columns, then rebuild."""
         self.rule = rule
         update_algorithms(self.algorithms, self.strategies, rule)
-        self.columns = self.COLUMNS + ([("规则代价", "rule_cost")] if rule.cost_layer else [])             + ([("成绩", "total_score")] if rule.layer("flow") else [])
+        self.columns = self.COLUMNS + ([("Rule Cost", "rule_cost")] if rule.cost_layer else [])             + ([("Total Score", "total_score")] if rule.layer("flow") else [])
         self.table.setColumnCount(len(self.columns))
         self.table.setHorizontalHeaderLabels([c[0] for c in self.columns])
         self.rebuild()
@@ -693,7 +690,7 @@ class CompareTab(QWidget):
                                            seed=self.controls.seed_value(),
                                            rule=self.rule, max_steps=self.controls.budget_value()))
             except Exception as exc:
-                self.message.setText(f"无法创建策略 {name}: {exc}")
+                self.message.setText(f"Failed to instantiate strategy {name}: {exc}")
                 self.message.show()
         columns = 1 if len(self.runners) <= 1 else 2
         optimal = self.rule.optimal_plan(self.maze) if self.rule.cost_layer and self.maze else None
@@ -728,10 +725,10 @@ class CompareTab(QWidget):
         score_key = "total_score" if self.rule.layer("flow") else "rule_cost" if self.rule.cost_layer else "steps"
         for (label, view), runner, snap in zip(self.views, self.runners, snaps):
             view.set_snapshot(snap)
-            extra = (f" · 代价 {format_cost(self.rule, snap.stats.get('rule_cost'))}"
+            extra = (f" · Cost {format_cost(self.rule, snap.stats.get('rule_cost'))}"
                      if self.rule.cost_layer else "")
             label.setText(f"{runner.name} · {STATUS_TEXT.get(snap.status, snap.status)}"
-                          f" · {snap.stats['steps']} 步{extra}")
+                          f" · {snap.stats['steps']} steps{extra}")
         finished = [s.stats[score_key] for s in snaps if s.status == "success" and s.stats.get(score_key) is not None]
         best = min(finished) if finished else None
         for row, (runner, snap) in enumerate(zip(self.runners, snaps)):
@@ -779,19 +776,19 @@ class EditorTab(QWidget):
         self.view.edgeClicked.connect(self._on_edge_clicked)
         self.view.cellClicked.connect(self._on_cell_clicked)
 
-        tool_box = QGroupBox("编辑工具")
+        tool_box = QGroupBox("Edit Tools")
         tool_layout = QVBoxLayout(tool_box)
         self.tools = QButtonGroup(self)
-        for i, (key, text) in enumerate([("wall", "墙：点击格子边缘加墙 / 拆墙"),
-                                         ("start", "起点：点击格子设为起点"),
-                                         ("goal", "目标：点击格子加入 / 移出目标")]):
+        for i, (key, text) in enumerate([("wall", "Wall: click cell edge to toggle wall"),
+                                         ("start", "Start: click cell to set start"),
+                                         ("goal", "Goal: click cell to add / remove goal")]):
             button = QRadioButton(text, checked=(i == 0))
             button.setProperty("tool", key)
             self.tools.addButton(button)
             tool_layout.addWidget(button)
         self.tools.buttonToggled.connect(self._on_tool_changed)
 
-        props_box = QGroupBox("地图属性")
+        props_box = QGroupBox("Map Properties")
         props = QFormLayout(props_box)
         self.maze_id = QLineEdit()
         self.maze_id.editingFinished.connect(self._on_id_edited)
@@ -801,21 +798,21 @@ class EditorTab(QWidget):
         self.heading.currentIndexChanged.connect(self._on_heading_changed)
         self.size_label = QLabel()
         self.source_label = QLabel(wordWrap=True)
-        props.addRow("地图 ID", self.maze_id)
-        props.addRow("起始朝向", self.heading)
-        props.addRow("尺寸", self.size_label)
-        props.addRow("来源", self.source_label)
+        props.addRow("Map ID", self.maze_id)
+        props.addRow("Start Heading", self.heading)
+        props.addRow("Size", self.size_label)
+        props.addRow("Source", self.source_label)
 
-        bulk_box = QGroupBox("批量操作")
+        bulk_box = QGroupBox("Bulk Actions")
         bulk = QHBoxLayout(bulk_box)
-        clear_button = QPushButton("清空内部墙")
+        clear_button = QPushButton("Clear All Walls")
         clear_button.clicked.connect(lambda: self._edit(lambda d: d.clear_walls()))
-        fill_button = QPushButton("全部加墙")
+        fill_button = QPushButton("Fill All Walls")
         fill_button.clicked.connect(lambda: self._edit(lambda d: d.fill_walls()))
         bulk.addWidget(clear_button)
         bulk.addWidget(fill_button)
 
-        new_box = QGroupBox("新建 / 随机生成")
+        new_box = QGroupBox("New / Generate Maze")
         new = QFormLayout(new_box)
         self.new_width = QSpinBox(minimum=2, maximum=32, value=16)
         self.new_height = QSpinBox(minimum=2, maximum=32, value=16)
@@ -825,24 +822,24 @@ class EditorTab(QWidget):
         size_row.addWidget(self.new_height)
         self.gen_algorithm = QComboBox()
         for key, (title, _, feature) in GENERATORS.items():
-            self.gen_algorithm.addItem(f"{title}（{feature}）", key)
-        self.gen_algorithm.setToolTip("不同生成算法的迷宫结构不同；实验只用一种生成器，结论可能有偏差")
+            self.gen_algorithm.addItem(f"{title} ({feature})", key)
+        self.gen_algorithm.setToolTip("Different generators create different maze topologies; relying on a single generator can bias evaluation")
         self.gen_seed = QSpinBox(minimum=0, maximum=10**6, value=1)
         self.gen_loops = QDoubleSpinBox(minimum=0, maximum=100, value=0, suffix=" %", decimals=0)
-        self.gen_loops.setToolTip("生成完美迷宫后再随机拆掉的内部墙比例，用来制造环路")
-        blank_button = QPushButton("新建空白地图")
+        self.gen_loops.setToolTip("Percentage of remaining internal walls randomly removed after generating a perfect maze")
+        blank_button = QPushButton("New Blank Map")
         blank_button.clicked.connect(self._new_blank)
-        gen_button = QPushButton("随机生成")
+        gen_button = QPushButton("Generate")
         gen_button.clicked.connect(self._generate)
-        self.batch_count = QSpinBox(minimum=1, maximum=500, value=10, suffix=" 张")
-        self.batch_count.setToolTip("从当前种子开始连续编号，例如种子 1、数量 10 → 种子 1～10")
-        batch_button = QPushButton("批量生成到地图库")
-        batch_button.setToolTip("按上面的参数生成多张地图，存入地图库；同名文件跳过")
+        self.batch_count = QSpinBox(minimum=1, maximum=500, value=10, suffix=" maps")
+        self.batch_count.setToolTip("Generates consecutive seeds starting from the current seed (e.g., seed 1, count 10 → seeds 1–10)")
+        batch_button = QPushButton("Batch Generate to Library")
+        batch_button.setToolTip("Generate multiple maps with the above settings into the library; existing filenames are skipped")
         batch_button.clicked.connect(self._generate_batch)
-        new.addRow("宽 × 高", size_row)
-        new.addRow("生成算法", self.gen_algorithm)
-        new.addRow("随机种子", self.gen_seed)
-        new.addRow("环路比例", self.gen_loops)
+        new.addRow("Width × Height", size_row)
+        new.addRow("Generator", self.gen_algorithm)
+        new.addRow("Random Seed", self.gen_seed)
+        new.addRow("Loop Ratio", self.gen_loops)
         row = QHBoxLayout()
         row.addWidget(blank_button)
         row.addWidget(gen_button)
@@ -850,19 +847,19 @@ class EditorTab(QWidget):
         batch_row = QHBoxLayout()
         batch_row.addWidget(self.batch_count)
         batch_row.addWidget(batch_button, 1)
-        new.addRow("批量", batch_row)
+        new.addRow("Batch", batch_row)
 
-        check_box = QGroupBox("检查")
+        check_box = QGroupBox("Validation")
         self.check_label = QLabel(wordWrap=True)
         QVBoxLayout(check_box).addWidget(self.check_label)
 
-        file_box = QGroupBox("文件")
+        file_box = QGroupBox("File")
         file_row = QHBoxLayout(file_box)
-        save_button = QPushButton("💾 保存到地图库")
-        save_button.setToolTip("保存到 mazes/classic/<地图 ID>.json；外部迷宫（external_*）只读，修改后自动另存为新地图")
+        save_button = QPushButton("💾 Save to Library")
+        save_button.setToolTip("Save to mazes/classic/<Map ID>.json; external_* maps are read-only and auto-save as a new map")
         save_button.clicked.connect(self.saveRequested)
-        export_button = QPushButton("导出…")
-        export_button.setToolTip("把当前地图另存一份到任意位置，不改变当前地图对应的文件")
+        export_button = QPushButton("Export...")
+        export_button.setToolTip("Save a copy of the current map anywhere without changing the active file")
         export_button.clicked.connect(self.exportRequested)
         file_row.addWidget(save_button)
         file_row.addWidget(export_button)
@@ -888,20 +885,20 @@ class EditorTab(QWidget):
         self.heading.blockSignals(True)
         self.heading.setCurrentIndex(list(DIRECTION_TEXT).index(doc.start_heading))
         self.heading.blockSignals(False)
-        self.size_label.setText(f"{doc.width} × {doc.height}，内部墙 {len(doc.walls)} 面")
-        path = doc.path.name if doc.path else "未保存"
+        self.size_label.setText(f"{doc.width} × {doc.height}, {len(doc.walls)} internal walls")
+        path = doc.path.name if doc.path else "Unsaved"
         text = f"{path} · {doc.metadata.get('source', '-')}"
         if doc.read_only:
-            text += ("<br><span style='color:#d68910'>🔒 外部迷宫只读：可以编辑，"
-                     "保存时自动另存为新地图</span>")
+            text += ("<br><span style='color:#d68910'>🔒 Read-only external maze: editable, "
+                     "automatically saved as a new map</span>")
         elif doc.metadata.get("derived_from"):
-            text += f"<br>改自 {doc.metadata['derived_from']}"
+            text += f"<br>Derived from {doc.metadata['derived_from']}"
         self.source_label.setText(text)
         errors, warnings = doc.check()
-        lines = [f"<span style='color:#c0392b'>错误：{e}</span>" for e in errors]
-        lines += [f"<span style='color:#d68910'>提醒：{w}</span>" for w in warnings]
+        lines = [f"<span style='color:#c0392b'>Error: {e}</span>" for e in errors]
+        lines += [f"<span style='color:#d68910'>Warning: {w}</span>" for w in warnings]
         self.check_label.setText("<br>".join(lines) or
-                                 "<span style='color:#2e7d32'>地图有效，目标可达</span>")
+                                 "<span style='color:#2e7d32'>Valid map, goal reachable</span>")
 
     def _edit(self, action) -> None:
         """对文档执行一次修改，然后刷新并通知主窗口。"""

@@ -89,14 +89,14 @@ def windows_version_info():
     from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct,
                                                      StringTable, VarFileInfo, VarStruct, VSVersionInfo)
     numbers = (tuple(int(n) for n in re.findall(r"\d+", VERSION)[:4]) + (0, 0, 0, 0))[:4]
-    strings = {"FileDescription": f"{DISPLAY_NAME}（电脑鼠迷宫探索）", "FileVersion": VERSION,
+    strings = {"FileDescription": DISPLAY_NAME, "FileVersion": VERSION,
                "InternalName": NAME, "OriginalFilename": f"{NAME}.exe", "ProductName": DISPLAY_NAME,
                "ProductVersion": VERSION, "CompanyName": "CTAI Micromouse Project",
                "LegalCopyright": "CTAI Micromouse Project"}
     return VSVersionInfo(
         ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
-        kids=[StringFileInfo([StringTable("080404B0", [StringStruct(k, v) for k, v in strings.items()])]),
-              VarFileInfo([VarStruct("Translation", [0x0804, 1200])])])
+        kids=[StringFileInfo([StringTable("040904B0", [StringStruct(k, v) for k, v in strings.items()])]),
+              VarFileInfo([VarStruct("Translation", [0x0409, 1200])])])
 
 
 def macos_minimum(binaries) -> str:

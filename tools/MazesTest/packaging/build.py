@@ -49,66 +49,68 @@ def platform_tag() -> str:
 
 
 def usage_text(version: str, system: str) -> str:
-    """随安装包附带的使用说明（纯文本）。system 为 "windows" 或 "macos"。"""
+    """Plain-text README bundled inside the standalone archive. system is 'windows' or 'macos'."""
     install = {
         "windows": [
-            "1. 先把压缩包完整解压（不要在压缩包里直接双击运行）。",
-            f"2. 双击 {NAME}.exe 即可运行，不需要安装 Python 或任何依赖。",
-            "3. 首次运行若出现“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”（程序没有代码签名）。",
+            "1. Extract the entire ZIP archive first (do not double-click inside the ZIP preview).",
+            f"2. Double-click {NAME}.exe to launch. No Python or external dependencies are required.",
+            "3. On first launch, if Windows SmartScreen appears, click 'More info' -> 'Run anyway' (unsigned build).",
         ],
         "macos": [
-            f"1. 打开 dmg，把 {NAME} 拖到“应用程序”文件夹。需要 Apple 芯片（M1 及以后）的 Mac。",
-            "2. 首次打开若提示“无法验证开发者”或“已损坏”：打开“系统设置 → 隐私与安全性”，",
-            "   在页面下方点“仍要打开”；或在终端执行：",
+            f"1. Open the DMG and drag {NAME}.app into Applications (Apple Silicon / M-series Mac required).",
+            "2. If macOS warns about an unverified developer, open System Settings -> Privacy & Security",
+            "   and click 'Open Anyway', or run in Terminal:",
             f"   xattr -dr com.apple.quarantine /Applications/{NAME}.app",
         ],
     }[system]
     data_dir = {"windows": r"%LOCALAPPDATA%\MicromouseMazeExplorer",
                 "macos": "~/Library/Application Support/MicromouseMazeExplorer"}[system]
     return "\n".join([
-        f"电脑鼠迷宫探索（Micromouse Maze Explorer）v{version}",
+        f"Micromouse Maze Explorer v{version}",
         "",
-        "【安装与运行】",
+        "[Installation & Running]",
         *install,
         "",
-        "【数据目录】",
+        "[Data Directory]",
         f"  {data_dir}",
-        "  地图库 mazes/、导出的图片与实验结果 results/、算法源码 src/ 都在这里，",
-        "  也可以在程序菜单“帮助 → 打开数据目录”中打开。首次启动时自动从安装包复制。",
-        "  升级到新版本时会更新程序文件；你自己的地图和实验结果不会被覆盖，",
-        "  改过的程序文件会先备份为 <文件名>.bak-<时间>。",
+        "  The map library (mazes/), exported figures and results (results/), and algorithm",
+        "  source code (src/) live here. Open it anytime via Help -> Open Data Folder.",
+        "  Files are synced automatically on first launch. Upgrading updates program files",
+        "  only; your custom maps and results are preserved, and modified program files are",
+        "  backed up as <filename>.bak-<timestamp> before updating.",
         "",
-        "【添加新算法】",
-        "  在数据目录的 src/ext/algorithms/ 中新建算法文件（写法见 src/ext/README.md），",
-        "  重启程序即出现在列表中。可以使用 Python 标准库常用模块和 numpy。",
+        "[Adding Custom Algorithms]",
+        "  Place a new algorithm file in src/ext/algorithms/ inside the data directory",
+        "  (see src/ext/README.md) and restart the app. Standard library modules and numpy",
+        "  are available.",
         "",
-        f"项目主页与新版本：{REPO_URL}/releases",
+        f"Project & Releases: {REPO_URL}/releases",
         "",
     ])
 
 
 def release_notes(version: str) -> str:
-    """GitHub Release 的说明（Markdown）。"""
+    """GitHub Release notes (Markdown)."""
     tag = f"v{version}"
     return "\n".join([
-        f"电脑鼠迷宫探索上位机 {tag}：**不需要安装 Python**，下载后即可运行。",
+        f"Micromouse Maze Explorer {tag}: **No Python installation required** — download and run directly.",
         "",
-        "| 系统 | 下载 | 运行方式 |",
+        "| Platform | Download | How to Run |",
         "| --- | --- | --- |",
-        f"| Windows 10 / 11（64 位） | `{NAME}-{tag}-windows-x64.zip` | 解压后双击 `{NAME}.exe` |",
-        f"| macOS（Apple 芯片） | `{NAME}-{tag}-macos-arm64.dmg` | 打开 dmg，把应用拖到“应用程序” |",
+        f"| Windows 10 / 11 (64-bit) | `{NAME}-{tag}-windows-x64.zip` | Extract all files, then double-click `{NAME}.exe` |",
+        f"| macOS (Apple Silicon) | `{NAME}-{tag}-macos-arm64.dmg` | Open DMG and drag the app into Applications |",
         "",
-        "**首次打开的系统提示**（程序没有代码签名）：",
-        "- Windows 出现“Windows 已保护你的电脑”：点“更多信息”→“仍要运行”。",
-        "- macOS 提示“无法验证开发者”或“已损坏”：“系统设置 → 隐私与安全性”中点“仍要打开”，"
-        f"或在终端执行 `xattr -dr com.apple.quarantine /Applications/{NAME}.app`。",
+        "**First-launch OS prompts** (unsigned build):",
+        "- Windows SmartScreen: click **More info** → **Run anyway**.",
+        "- macOS Gatekeeper: open **System Settings → Privacy & Security** and click **Open Anyway**, "
+        f"or run `xattr -dr com.apple.quarantine /Applications/{NAME}.app`.",
         "",
-        "**数据目录**：地图库、导出的图片和实验结果、算法源码保存在 Windows 的 "
-        "`%LOCALAPPDATA%\\MicromouseMazeExplorer`、macOS 的 "
-        "`~/Library/Application Support/MicromouseMazeExplorer`（菜单“帮助 → 打开数据目录”）。"
-        "升级时只更新程序文件，自己的地图和实验结果不会被覆盖。",
+        "**Data Directory**: Maps, exported figures/results, and algorithm sources are stored in "
+        "`%LOCALAPPDATA%\\MicromouseMazeExplorer` (Windows) or "
+        "`~/Library/Application Support/MicromouseMazeExplorer` (macOS), accessible via **Help → Open Data Folder**. "
+        "Upgrades update program files only and preserve user maps and results.",
         "",
-        f"使用说明见 [tools/MazesTest/README.md]({REPO_URL}/blob/main/tools/MazesTest/README.md)。",
+        f"Documentation: [tools/MazesTest/README.md]({REPO_URL}/blob/main/tools/MazesTest/README.md).",
         "",
     ])
 

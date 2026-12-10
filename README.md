@@ -67,7 +67,7 @@ python src/ext/analysis.py                            # 扩展实验的配对检
 - [ ] **参考文献核查**：[报告](Docs/Result.md#参考文献待核查)末尾标为“待核查”的条目、比赛规程版本、ε 放宽是否已有文献。
 - [ ] **参数来源核查**：运动时间模型（`src/ext/rules/motion_time.py`）、传感器准确率、两阶段计分中的 1/30（`src/ext/rules/two_phase.py`）。
 - [ ] **在干净提交上重跑**全部正式实验并核对（基础结果的元数据记录的是 `4e768cb+dirty`）；用 `--out` 输出到独立目录再比较。
-- [ ] **贡献记录**：按下方“分工与贡献”写入报告。
+- [x] **贡献记录**：按下方“分工与贡献”写入报告。
 - [ ] **英文定稿**：中文定稿后译为英文，按课程要求导出。
 - [ ] **答辩演练**：按 [`Docs/demo-guide.md`](Docs/demo-guide.md) 演示一遍。
 
@@ -97,18 +97,20 @@ mazes/                     地图：classic/ 下 514 张（外部迷宫库 exter
 
 ## 分工与贡献
 
-| 部分 | 内容 | 交付 |
-| --- | --- | --- |
-| A1～A3 | 接口约定（坐标、地图 JSON、观测、策略接口、状态与指标）；环境；外部迷宫库 394 张与 4 种生成器 | [`src/README.md`](src/README.md)、`src/core/environment.py`、[`mazes/`](mazes/README.md) |
-| B1～B3 | 算法登记与源码阅读；DFS、Flood-Fill、沿墙法、随机游走、贪心 DFS、重复 A* | [`Docs/basic/algorithm-methods.md`](Docs/basic/algorithm-methods.md)、`src/basic/algorithms/` |
-| C1～C3 | 新方案“先验增强重复 A*”的设计、实现、调参、消融与事后分析；已知地图参照 BFS、A* | [`Docs/basic/algorithm-design.md`](Docs/basic/algorithm-design.md)、`src/basic/`、`results/basic/dev/` |
-| D1～D3 | 基础实验计划、实验框架与正式实验、演示 | [`Docs/basic/experiment-plan.md`](Docs/basic/experiment-plan.md)、`src/core/experiments.py`、`results/basic/` |
-| E0、E1 | 规则框架（基础规则 + 叠加层、`--rule`、上位机规则面板）；转弯代价、运动时间、规则最优参照 | `src/core/rules.py`、`src/ext/rules/`、`tools/MazesTest/app/rule_bar.py` |
-| E3 | 朝向 A* 及加权变体、D* Lite、最近前沿探索 | `src/ext/algorithms/` |
-| E2、撞墙处理 | 噪声观测层、置信度重规划及消融与改进；撞墙处理层 | `src/ext/rules/noisy_sensor.py`、`collision.py`、`src/ext/algorithms/belief_astar.py` |
-| D4、D5 | 迷宫难度刻画与对抗迷宫；两阶段比赛与误差有界提前停止 | `src/ext/difficulty.py`、`src/ext/rules/two_phase.py`、`src/ext/algorithms/bounded_explore.py` |
-| 扩展实验与报告 | 扩展实验计划、X1～X4、分析与事后验证；报告第 3 章 | [`Docs/ext/experiment-plan.md`](Docs/ext/experiment-plan.md)、`src/ext/plan.py`、`analysis.py`、`posthoc.py`、`results/ext/` |
-| 收尾 | 见上方清单 | [`Docs/Result.md`](Docs/Result.md) |
+**小组成员（4 人）**：MA MINGYANG、HAN YUCHEN、ZHOU YING、LI JI
+
+| 部分 | 成员 | 内容 | 交付 |
+| --- | --- | --- | --- |
+| A1～A3 | HAN YUCHEN、MA MINGYANG | 接口约定（坐标、地图 JSON、观测、策略接口、状态与指标）；环境；外部迷宫库 394 张与 4 种生成器 | [`src/README.md`](src/README.md)、`src/core/environment.py`、[`mazes/`](mazes/README.md) |
+| B1～B3 | ZHOU YING、MA MINGYANG | 算法登记与源码阅读；DFS、Flood-Fill、沿墙法、随机游走、贪心 DFS、重复 A* | [`Docs/basic/algorithm-methods.md`](Docs/basic/algorithm-methods.md)、`src/basic/algorithms/` |
+| C1～C3 | MA MINGYANG | 新方案“先验增强重复 A*”的设计、实现、调参、消融与事后分析；已知地图参照 BFS、A* | [`Docs/basic/algorithm-design.md`](Docs/basic/algorithm-design.md)、`src/basic/`、`results/basic/dev/` |
+| D1～D3 | MA MINGYANG、LI JI | 基础实验计划、实验框架与正式实验、结果核对与演示 | [`Docs/basic/experiment-plan.md`](Docs/basic/experiment-plan.md)、`src/core/experiments.py`、`results/basic/` |
+| E0、E1 | MA MINGYANG | 规则框架（基础规则 + 叠加层、`--rule`、上位机规则面板）；转弯代价、运动时间、规则最优参照 | `src/core/rules.py`、`src/ext/rules/`、`tools/MazesTest/app/rule_bar.py` |
+| E3 | ZHOU YING | 朝向 A* 及加权变体、D* Lite、最近前沿探索 | `src/ext/algorithms/` |
+| E2、撞墙处理 | MA MINGYANG、ZHOU YING | 噪声观测层、置信度重规划及消融与改进；可配置撞墙处理层 | `src/ext/rules/noisy_sensor.py`、`collision.py`、`src/ext/algorithms/belief_astar.py` |
+| D4、D5 | MA MINGYANG | 迷宫难度刻画与对抗迷宫；两阶段比赛与误差有界提前停止 | `src/ext/difficulty.py`、`src/ext/rules/two_phase.py`、`src/ext/algorithms/bounded_explore.py` |
+| 上位机与打包 | MA MINGYANG、ZHOU YING | 自研 PySide6 上位机（替代原提案 MMS）、英文界面、PyInstaller 免安装打包与图文报告生成 | `tools/MazesTest/`、`.github/workflows/release-app.yml`、`Docs/report/` |
+| 扩展实验、报告与收尾 | 全体成员（MA MINGYANG 主稿，HAN YUCHEN、ZHOU YING、LI JI 核对与校对） | 扩展实验 X1～X4、分析与事后验证；最终报告撰写、数据核查、英文定稿与答辩演练 | [`Docs/ext/experiment-plan.md`](Docs/ext/experiment-plan.md)、`results/ext/`、[`Docs/Result.md`](Docs/Result.md) |
 
 详细的开发记录（谁在何时做了什么）见 [`Docs/log.txt`](Docs/log.txt)。
 
@@ -120,7 +122,7 @@ mazes/                     地图：classic/ 下 514 张（外部迷宫库 exter
 | --- | --- |
 | 问题定义、计算模型 | 报告第 1 章；`src/README.md`；`src/core/environment.py` |
 | 算法设计与选择理由 | 报告 2.1、2.6、3.9、第 4 章；`Docs/basic/algorithm-methods.md`、`algorithm-design.md` |
-| 复杂度分析 | 报告 2.2、4.2；各算法文件头 |
+| 复杂度分析 | 报告 2.2（基础算法）、3.5（扩展算法）、4.2；各算法文件头 |
 | 启发式 / 近似算法 | 报告第 3 章：加权 A*（w = 2）、ε 有界提前停止、按置信度加代价的兜底规划；第 4 章：先验增强重复 A* |
 | Python 概念验证 | `src/`、`tools/MazesTest/` |
 | 实验评价 | 实验计划 `Docs/basic/experiment-plan.md`、`Docs/ext/experiment-plan.md`；结果 `results/` |
@@ -148,6 +150,6 @@ mazes/                     地图：classic/ 下 514 张（外部迷宫库 exter
 | [PythonRobotics](https://github.com/AtsushiSakai/PythonRobotics) | A*、Dijkstra 等路径规划参考；需区分在线重规划与完整地图条件 |
 | [micromouse_maze_tool](https://github.com/micromouseonline/micromouse_maze_tool) | 外部迷宫库的数据来源（MIT），转换说明见 `mazes/README.md` |
 | [MicroMouse Maze Library](https://github.com/kerikun11/micromouse-maze-library) | 三段式探索、未知墙视为墙的回程、加减速代价表（扩展阶段参考） |
-| [MMS 模拟器](https://github.com/mackorone/mms) | 可选的外部可视化；本项目使用自带上位机 |
+| [MMS 模拟器](https://github.com/mackorone/mms) | 早期提案中的候选外部可视化工具；实际实现已替换为自研 PySide6 上位机（`tools/MazesTest/`），以支持扩展规则、同屏对比与统一实验环境（详见报告 1.4 节） |
 
 仓库中没有直接复制以上项目的代码。使用时记录仓库链接、commit/tag、许可证、引用的函数和本组修改；参考工程的成绩或描述不等于本组实验结论。讨论阶段的方案概要见 [`Docs/course/Micromouse_Project_Proposal.pdf`](Docs/course/Micromouse_Project_Proposal.pdf)（不代表教师已批准）。

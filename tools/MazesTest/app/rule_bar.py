@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, Q
                                QSizePolicy, QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget)
 
 from core.rules import BASIC, BASIC_COLOR, DIMENSIONS, Ruleset, available_layers
-
-BASIC_DESCRIPTION = "每走一格代价 1，转向只计数不计代价；理想观测；到达目标即结束"
+from .i18n import (BASIC_DESCRIPTION, BASIC_TITLE, dimension_title, layer_formula, layer_label,
+                   layer_param_label, layer_param_text, layer_summary, layer_title, rule_title)
 
 
 def tinted(color: str, alpha: int = 28) -> str:
@@ -54,22 +54,22 @@ class RulePanel(QFrame):
         self.layer_classes = available_layers()
         self.rule: Ruleset = BASIC
 
-        # 第一行：规则栈
+        # Row 1: active rule stack
         self.stack_row = QHBoxLayout()
         self.stack_row.setSpacing(6)
-        self.heading = QLabel("当前规则")
+        self.heading = QLabel("Active Rules")
         self.heading.setStyleSheet("font-weight:bold; font-size:13px;")
-        self.base_chip = QLabel("基础规则")
+        self.base_chip = QLabel(BASIC_TITLE)
         self.base_chip.setToolTip(BASIC_DESCRIPTION)
         self.layer_chips = QHBoxLayout()
         self.layer_chips.setSpacing(6)
         self.formula = QLabel()
         self.formula.setTextFormat(Qt.RichText)
-        self.formula.setWordWrap(True)   # 多层叠加时说明较长：换行而不撑宽窗口
+        self.formula.setWordWrap(True)
         self.formula.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.formula.setMinimumWidth(200)
-        self.reset_button = QPushButton("↺ 恢复基础规则")
-        self.reset_button.setToolTip("移除全部叠加层，回到基础规则")
+        self.reset_button = QPushButton("↺ Reset to Basic")
+        self.reset_button.setToolTip("Remove all rule layers and return to Basic Rules")
         self.reset_button.clicked.connect(lambda: self.ruleRequested.emit(BASIC))
         self.stack_row.addWidget(self.heading)
         self.stack_row.addWidget(self.base_chip)
@@ -78,22 +78,23 @@ class RulePanel(QFrame):
         self.stack_row.addWidget(self.formula, 1)
         self.stack_row.addWidget(self.reset_button)
 
-        # 第二行：每个维度一个下拉框 + 参数
+        # Row 2: one selector per dimension + parameter inputs
         self.config_row = QHBoxLayout()
         self.config_row.setSpacing(6)
-        self.config_row.addWidget(QLabel("叠加："))
+        self.config_row.addWidget(QLabel("Layers:"))
         self.selectors: dict[str, QComboBox] = {}
         self.param_boxes: dict[str, QWidget] = {}
         self.spins: dict[tuple[str, str], QDoubleSpinBox] = {}
-        for dimension, dim_title in DIMENSIONS.items():
+        for dimension in DIMENSIONS:
+            dim_title = dimension_title(dimension)
             classes = [c for c in self.layer_classes.values() if c.dimension == dimension]
             if not classes:
-                continue   # 该维度还没有可用的层（如观测模型、比赛流程尚未开发）
+                continue
             combo = QComboBox()
-            combo.addItem("不叠加", None)
+            combo.addItem("None", None)
             for cls in classes:
-                combo.addItem(f"＋ {cls.title}", cls.key)
-                combo.setItemData(combo.count() - 1, cls.summary, Qt.ToolTipRole)
+                combo.addItem(f"+ {layer_title(cls)}", cls.key)
+                combo.setItemData(combo.count() - 1, layer_summary(cls), Qt.ToolTipRole)
             combo.currentIndexChanged.connect(self._emit)
             self.selectors[dimension] = combo
             self.config_row.addWidget(QLabel(f"{dim_title}"))
@@ -103,7 +104,7 @@ class RulePanel(QFrame):
                 row = QHBoxLayout(box)
                 row.setContentsMargins(0, 0, 0, 0)
                 for f in fields(cls):
-                    name, unit = cls.param_labels.get(f.name, (f.name, ""))
+                    name, unit = layer_param_label(cls, f.name)
                     low, high = cls.param_ranges.get(f.name, (0.0, 100.0))
                     spin = QDoubleSpinBox()
                     unlimited = f.default == math.inf
@@ -111,12 +112,12 @@ class RulePanel(QFrame):
                     spin.setRange(low, high)
                     spin.setSingleStep(1.0 if unlimited or f.default >= 5 else 0.05 if high <= 1 else 0.1)
                     if unlimited:
-                        spin.setSpecialValueText("不限")   # 最小值表示不限（inf）
+                        spin.setSpecialValueText("Unlimited")
                         spin.setProperty("unlimited", True)
                     spin.setValue(low if unlimited else f.default)
                     spin.setSuffix(unit)
                     spin.setKeyboardTracking(False)
-                    spin.setToolTip(f"{cls.title}：{name}")
+                    spin.setToolTip(f"{layer_title(cls)}: {name}")
                     spin.valueChanged.connect(self._emit)
                     row.addWidget(QLabel(name))
                     row.addWidget(spin)
@@ -127,7 +128,7 @@ class RulePanel(QFrame):
             self.config_row.addSpacing(16)
         self.config_row.addStretch(1)
         if not self.selectors:
-            self.config_row.addWidget(QLabel("（src/ext/rules/ 中还没有可叠加的规则层）"))
+            self.config_row.addWidget(QLabel("(No rule layers found in src/ext/rules/)"))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 6, 10, 6)
@@ -188,22 +189,22 @@ class RulePanel(QFrame):
         rule = self.rule
         self.base_chip.setStyleSheet(chip_style(BASIC_COLOR, filled=rule.is_basic))
         for layer in rule.layers:
-            plus = QLabel("＋")
+            plus = QLabel("+")
             plus.setStyleSheet(f"color:{layer.color}; font-weight:bold; font-size:15px;")
-            chip = QLabel(layer.label())
+            chip = QLabel(layer_label(layer))
             chip.setObjectName(f"chip_{layer.key}")
             chip.setStyleSheet(chip_style(layer.color, filled=True))
-            chip.setToolTip(f"{layer.summary}\n参数：{layer.param_text(full=True)}")
+            chip.setToolTip(f"{layer_summary(layer)}\nParameters: {layer_param_text(layer, full=True)}")
             self.layer_chips.addWidget(plus)
             self.layer_chips.addWidget(chip)
         cost = rule.cost_layer
         if rule.is_basic:
             self.formula.setText(f"<span style='color:#495057'>{BASIC_DESCRIPTION}</span>")
         else:
-            text = "；".join(cost.formula if l is cost else l.summary for l in rule.layers)
+            text = "; ".join(layer_formula(cost) if l is cost else layer_summary(l) for l in rule.layers)
             self.formula.setText(
                 f"<b style='color:{rule.color}'>{text}</b>"
-                "<span style='color:#495057'>　·　结果不可与基础规则直接比较</span>")
+                "<span style='color:#495057'> · Results are not directly comparable with Basic Rules</span>")
         self.reset_button.setEnabled(not rule.is_basic)
         color = rule.color
         self.setStyleSheet(
@@ -254,12 +255,12 @@ class AlgorithmGroupDelegate(QStyledItemDelegate):
 def populate_algorithm_combo(combo, infos, rule: Ruleset) -> None:
     """按当前规则和算法来源分组；标题不可选，切换规则时保留可用的原选项。"""
     previous = combo.currentData()
-    groups = {"为当前规则设计": [], "基础算法": [], "扩展算法": []}
+    groups = {"Designed for Active Rule": [], "Basic Algorithms": [], "Extended Algorithms": []}
     for info in infos.values():
         if info.designed_for_rule(rule):
-            group = "为当前规则设计"
+            group = "Designed for Active Rule"
         else:
-            group = "扩展算法" if info.layer == "ext" else "基础算法"
+            group = "Extended Algorithms" if info.layer == "ext" else "Basic Algorithms"
         groups[group].append(info)
 
     with QSignalBlocker(combo):
@@ -279,7 +280,7 @@ def populate_algorithm_combo(combo, infos, rule: Ruleset) -> None:
                     item.setData(title, AlgorithmGroupDelegate.title_role)
                 if not rule.supports(info):
                     item.setEnabled(False)
-                    item.setToolTip(f"该算法不支持{rule.title}")
+                    item.setToolTip(f"Not supported under {rule_title(rule)}")
                     continue
                 if first_enabled == -1:
                     first_enabled = index
@@ -295,7 +296,7 @@ def update_algorithms(widget, infos, rule: Ruleset) -> None:
             item = widget.item(index)
             info = infos[item.data(Qt.UserRole) or item.text()]
             enabled = rule.supports(info)
-            item.setToolTip(f"该算法不支持{rule.title}" if not enabled
-                            else f"为{rule.title}设计" if info.designed_for_rule(rule) else "")
+            item.setToolTip(f"Not supported under {rule_title(rule)}" if not enabled
+                            else f"Designed for {rule_title(rule)}" if info.designed_for_rule(rule) else "")
             flags = item.flags()
             item.setFlags(flags | Qt.ItemIsEnabled if enabled else flags & ~Qt.ItemIsEnabled)

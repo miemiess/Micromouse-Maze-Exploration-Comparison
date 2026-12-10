@@ -67,7 +67,7 @@ class AppTests(unittest.TestCase):
         panel = window.rule_panel
         combo = panel.selectors["cost"]
         self.assertTrue(window.rule.is_basic)
-        self.assertIn("基础规则", window.windowTitle())
+        self.assertIn("Basic Rules", window.windowTitle())
         self.assertFalse(panel.reset_button.isEnabled())
         self.assertFalse(window.run_tab.rule_box.isVisibleTo(window.run_tab))
         self.assertIsNone(panel.findChild(QLabel, "chip_turn_cost"))
@@ -91,24 +91,25 @@ class AppTests(unittest.TestCase):
         self.assertIs(window.tabs.currentWidget(), window.compare_tab)   # 不跳页
         self.assertIs(window.document, doc)
         self.assertTrue(doc.dirty)
-        # 规则栈：基础规则 + 彩色的“转弯代价”标签；公式、恢复按钮、标题、状态栏、标签页边框都随之变化
+        # Rule stack: Basic Rules + colored "Turn Cost" chip; formula, reset, title, status, tab border update
+        from app.i18n import rule_title
         chip = panel.findChild(QLabel, "chip_turn_cost")
         self.assertIsNotNone(chip)
-        self.assertIn("转弯代价", chip.text())
+        self.assertIn("Turn Cost", chip.text())
         self.assertIn(rule.color, chip.styleSheet())
         self.assertIn("λ", panel.formula.text())
         self.assertTrue(panel.reset_button.isEnabled())
-        self.assertIn("转弯代价", window.windowTitle())
-        self.assertEqual(window.rule_status.text(), rule.title)
+        self.assertIn("Turn Cost", window.windowTitle())
+        self.assertEqual(window.rule_status.text(), rule_title(rule))
         self.assertIn(rule.color, window.tabs.styleSheet())
         self.assertIn(rule.color, panel.styleSheet())
         for current in [window.run_tab.runner, window.known_tab.runner, *window.compare_tab.runners]:
             self.assertIs(current.rule, rule)
             self.assertEqual(current.snapshot().decision, 0)
         self.assertTrue(window.run_tab.rule_box.isVisibleTo(window.run_tab))
-        self.assertIn("规则代价", [window.compare_tab.table.horizontalHeaderItem(i).text()
-                                for i in range(window.compare_tab.table.columnCount())])
-        self.assertIn("转弯代价", window.batch_tab.rule_label.text())
+        self.assertIn("Rule Cost", [window.compare_tab.table.horizontalHeaderItem(i).text()
+                                    for i in range(window.compare_tab.table.columnCount())])
+        self.assertIn("Turn Cost", window.batch_tab.rule_label.text())
         self.assertIsNotNone(window.run_tab.view._optimal)
 
         # 运行到底：规则代价 = 步数 + λ × 转向，界面显示代价与“代价 / 最优”
@@ -131,8 +132,8 @@ class AppTests(unittest.TestCase):
         self.assertTrue(window.rule.is_basic)
         self.assertIsNone(combo.currentData())
         self.assertFalse(window.run_tab.rule_box.isVisibleTo(window.run_tab))
-        self.assertNotIn("规则代价", [window.compare_tab.table.horizontalHeaderItem(i).text()
-                                   for i in range(window.compare_tab.table.columnCount())])
+        self.assertNotIn("Rule Cost", [window.compare_tab.table.horizontalHeaderItem(i).text()
+                                       for i in range(window.compare_tab.table.columnCount())])
 
     def test_select_rule_from_spec_and_export_title(self):
         """命令行写法也能切换规则；导出图片标题带规则写法与规则代价。"""
@@ -185,7 +186,7 @@ class AppTests(unittest.TestCase):
         self.assertLessEqual(snap.stats["sprint_ratio"], 1.25 + 1e-6)
         headers = [window.compare_tab.table.horizontalHeaderItem(i).text()
                    for i in range(window.compare_tab.table.columnCount())]
-        self.assertIn("成绩", headers)
+        self.assertIn("Total Score", headers)
         window.select_rule("basic")
         self.assertFalse(tab.rule_box.isVisibleTo(tab))
 
@@ -199,7 +200,7 @@ class AppTests(unittest.TestCase):
 
         original = MAZE.read_bytes()
         self.window.open_path(MAZE)  # 测试用的地图库是临时目录，真实 mazes/classic/ 相当于库外文件
-        self.assertIn("外部文件", self.window.map_combo.currentText())
+        self.assertIn("External", self.window.map_combo.currentText())
         self.window.editor_tab._on_edge_clicked((0, 0), (0, 1))
         self.assertTrue(self.window.save_to_library())
         self.assertEqual(self.window.document.path.parent, self.map_dir)
@@ -216,7 +217,7 @@ class AppTests(unittest.TestCase):
         tab.controller.run_to_end()
         expected = Runner(Maze.from_json(MAZE), load_algorithm("flood_fill")).run().stats
         self.assertEqual(tab.stat_labels["steps"].text(), str(expected["steps"]))
-        self.assertIn("路线重新规划", tab.log.toPlainText())
+        self.assertIn("Route replanned", tab.log.toPlainText())
         tab.display.boxes["fog"].setChecked(True)
         self.assertFalse(tab.view.grab().isNull())
 
@@ -232,7 +233,7 @@ class AppTests(unittest.TestCase):
         self.window.editor_tab._on_edge_clicked((0, 0), (0, 1))
         self.assertTrue(self.window.save_to_library())
         self.assertEqual(self.window.document.path.name, "uk2011f_edit.json")
-        self.assertIn("只读", self.window.statusBar().currentMessage())
+        self.assertIn("read-only", self.window.statusBar().currentMessage())
         self.assertEqual(external.read_bytes(), original)
         self.assertEqual(self.window.map_combo.currentText(), "uk2011f_edit")
 
@@ -248,7 +249,7 @@ class AppTests(unittest.TestCase):
 
         tab = self.window.known_tab
         tab.controller.run_to_end()
-        self.assertEqual(tab.stat_labels["status"].text(), "到达目标")
+        self.assertEqual(tab.stat_labels["status"].text(), "Goal Reached")
         self.assertNotEqual(tab.stat_labels["expanded_nodes"].text(), "-")
 
     def test_compare_tab_runs_all_selected(self):
@@ -260,7 +261,7 @@ class AppTests(unittest.TestCase):
         expected = [STATUS_TEXT[Runner(Maze.from_json(MAZE), load_algorithm(n)).run().status]
                     for n in tab.selected()]
         self.assertEqual(statuses, expected)
-        self.assertNotIn("运行中", statuses)
+        self.assertNotIn("Running", statuses)
 
     def test_editor_changes_reach_run_tab(self):
         """编辑页修改地图后，切到运行页时运行的是修改后的地图。"""
@@ -297,7 +298,7 @@ class AppTests(unittest.TestCase):
         settings = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
         self.assertEqual(settings["rule"], self.window.rule.metadata())
         self.assertEqual(tab.table.rowCount(), 2)
-        self.assertIn("完成", tab.status.text())
+        self.assertIn("Completed", tab.status.text())
         self.window.select_rule("basic")
         self.assertIsNone(tab.run)
         self.assertEqual(tab.table.rowCount(), 0)
@@ -319,13 +320,13 @@ class AppTests(unittest.TestCase):
         tab = self.window.batch_tab
         tab.results_root = Path(self.tmp.name) / "results"
         tab.plans["tiny"] = (build, "ext/tiny")
-        tab.source.addItem("正式计划 --plan tiny", "tiny")
+        tab.source.addItem("Formal Plan --plan tiny", "tiny")
         tab.source.setCurrentIndex(tab.source.findData("tiny"))
         self.assertFalse(tab.follows_rule_panel)
         self.assertFalse(tab.maps.isEnabled())
         self.assertFalse(tab.settings_box.isEnabled())
         self.assertIn("first", tab.plan_info.text())
-        self.assertIn("计划自带的规则", tab.rule_label.text())
+        self.assertIn("built-in rules", tab.rule_label.text())
 
         # 中途停止：第一个子实验完成后停止，第二个不写入
         self.assertTrue(tab.start(confirm=False))
@@ -337,7 +338,7 @@ class AppTests(unittest.TestCase):
         base = tab.results_root / "ext" / "tiny"
         self.assertTrue((base / "first" / "runs.csv").is_file())
         self.assertFalse((base / "second").exists())
-        self.assertIn("未完成的子实验没有写入", tab.status.text())
+        self.assertIn("unfinished sub-experiments were not written", tab.status.text())
 
         # 完整运行；切换规则不影响计划
         self.assertTrue(tab.start(confirm=False))
@@ -345,14 +346,14 @@ class AppTests(unittest.TestCase):
         self.assertTrue(tab.running)
         tab.run_to_end()
         self.assertTrue((base / "second" / "runs.csv").is_file())
-        self.assertIn("完成", tab.status.text())
-        self.assertIn("✓ 2 条", tab.plan_info.text())
+        self.assertIn("Completed", tab.status.text())
+        self.assertIn("✓ 2 rows", tab.plan_info.text())
         self.assertEqual(tab.progress.value(), tab.progress.maximum())
 
         tab.source.setCurrentIndex(0)
         self.assertTrue(tab.follows_rule_panel)
         self.assertTrue(tab.maps.isEnabled())
-        self.assertIn("转弯代价", tab.rule_label.text())
+        self.assertIn("Turn Cost", tab.rule_label.text())
         self.window.select_rule("basic")
 
     def test_generate_replaces_document(self):
@@ -362,7 +363,7 @@ class AppTests(unittest.TestCase):
         editor.new_height.setValue(6)
         editor._generate()
         self.assertEqual(self.window.document.width, 6)
-        self.assertIn("未保存", self.window.map_combo.currentText())
+        self.assertIn("Unsaved", self.window.map_combo.currentText())
 
     def test_batch_generation_with_chosen_algorithm(self):
         """批量生成按所选算法和连续种子写入地图库，并出现在下拉框中；重复生成时跳过。"""
@@ -378,7 +379,7 @@ class AppTests(unittest.TestCase):
         labels = [self.window.map_combo.itemText(i) for i in range(self.window.map_combo.count())]
         self.assertIn("gen_wilson_5x5_s3", labels)
         editor._generate_batch()
-        self.assertIn("跳过 4 张", self.window.statusBar().currentMessage())
+        self.assertIn("skipped 4 existing", self.window.statusBar().currentMessage())
 
 
 @unittest.skipUnless(HAS_QT, "PySide6 not installed")

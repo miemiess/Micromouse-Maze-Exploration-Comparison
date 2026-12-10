@@ -207,7 +207,7 @@ class MazeView(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(self.rect(), self.canvas_color or self.palette().window())
         if self._board is None:
-            painter.drawText(self.rect(), Qt.AlignCenter, "未加载地图")
+            painter.drawText(self.rect(), Qt.AlignCenter, "No map loaded")
             return
         width, height, start, _, goals, walls = self._board
         snap, opt = self._snapshot, self.options

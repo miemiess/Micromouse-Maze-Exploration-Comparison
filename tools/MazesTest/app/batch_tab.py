@@ -30,18 +30,19 @@ from maze_document import MapLibrary
 from core.experiments import (LOCAL_RESULTS, RESULTS, ExperimentRun, available_plans,  # noqa: E402
                               write_outputs)
 from core.rules import BASIC, Ruleset  # noqa: E402
+from .i18n import plan_title, rule_title
 from .rule_bar import chip_style, update_algorithms
 
 CORE_MAPS = ("external_1stworld", "external_japan2017ef", "external_uk2011f")
-SUMMARY_COLUMNS = [("算法", "algorithm"), ("成功", "success"), ("运行", "runs"),
-                   ("步数/最短路（均值）", "mean_ratio"), ("中位数", "median_ratio"),
-                   ("平均转向", "mean_turns"), ("平均重复访问", "mean_repeat_visits"),
-                   ("平均动作", "mean_actions"), ("平均碰撞", "mean_collisions"),
-                   ("计算 ms（中位数）", "median_compute_ms"), ("扩展节点", "mean_expanded_nodes")]
-# 扩展规则（有代价层 / 比赛流程层）时汇总表追加的列。
-RULE_SUMMARY_COLUMNS = [("规则代价/最优（均值）", "mean_rule_cost_ratio"),
-                        ("中位数", "median_rule_cost_ratio")]
-FLOW_SUMMARY_COLUMNS = [("冲刺/最优（均值）", "mean_sprint_ratio"), ("平均成绩", "mean_total_score")]
+SUMMARY_COLUMNS = [("Algorithm", "algorithm"), ("Success", "success"), ("Runs", "runs"),
+                   ("Steps / Optimal (Mean)", "mean_ratio"), ("Median", "median_ratio"),
+                   ("Mean Turns", "mean_turns"), ("Mean Repeats", "mean_repeat_visits"),
+                   ("Mean Actions", "mean_actions"), ("Mean Collisions", "mean_collisions"),
+                   ("Compute ms (Median)", "median_compute_ms"), ("Expanded Nodes", "mean_expanded_nodes")]
+# Extra columns for extended rules (cost / flow layers).
+RULE_SUMMARY_COLUMNS = [("Rule Cost / Optimal (Mean)", "mean_rule_cost_ratio"),
+                        ("Median", "median_rule_cost_ratio")]
+FLOW_SUMMARY_COLUMNS = [("Sprint / Optimal (Mean)", "mean_sprint_ratio"), ("Mean Score", "mean_total_score")]
 TIME_SLICE = 0.05  # 每次定时器回调最多运行的秒数，保证界面响应
 CUSTOM = "custom"
 
@@ -100,14 +101,14 @@ class BatchTab(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
 
-        # -- 实验来源 --
-        source_box = QGroupBox("实验来源")
+        # -- Experiment source --
+        source_box = QGroupBox("Experiment Source")
         self.source = QComboBox()
-        self.source.addItem("自选实验：按下方勾选的地图与算法，规则跟随顶部规则面板", CUSTOM)
+        self.source.addItem("Custom Experiment: use selected maps & algorithms below; follows top Rule Panel", CUSTOM)
         for name, (build, folder) in self.plans.items():
-            title = (build.__doc__ or name).strip().splitlines()[0]
-            self.source.addItem(f"正式计划 --plan {name}：{title}", name)
-            self.source.setItemData(self.source.count() - 1, f"结果写入 results/{folder}/", Qt.ToolTipRole)
+            title = plan_title(name, build)
+            self.source.addItem(f"Formal Plan --plan {name}: {title}", name)
+            self.source.setItemData(self.source.count() - 1, f"Outputs to results/{folder}/", Qt.ToolTipRole)
         self.source.currentIndexChanged.connect(self._on_source_changed)
         self.plan_info = QLabel()
         self.plan_info.setWordWrap(True)
@@ -116,9 +117,9 @@ class BatchTab(QWidget):
         source_layout.addWidget(self.source)
         source_layout.addWidget(self.plan_info)
 
-        # -- 地图 --
-        map_box = QGroupBox("地图")
-        self.filter = QLineEdit(placeholderText="按名称筛选，例如 wilson、_l30、japan")
+        # -- Maps --
+        map_box = QGroupBox("Maps")
+        self.filter = QLineEdit(placeholderText="Filter by name, e.g., wilson, _l30, japan")
         self.filter.textChanged.connect(self._apply_filter)
         self.maps = QListWidget()
         self.maps.setSelectionMode(QAbstractItemView.NoSelection)
@@ -126,12 +127,12 @@ class BatchTab(QWidget):
         self.map_count = QLabel()
         buttons = QHBoxLayout()
         self.map_buttons = []
-        for text, action in (("全选（可见）", lambda: self._check_visible(True)),
-                             ("全不选", lambda: self._check(lambda name: False)),
-                             ("外部迷宫库", lambda: self._check(lambda n: n.startswith("external_"))),
-                             ("生成迷宫", lambda: self._check(lambda n: n.startswith("gen_"))),
-                             ("核心 3 张", lambda: self._check(lambda n: n in CORE_MAPS)),
-                             ("刷新", self.reload_maps)):
+        for text, action in (("Select All (Visible)", lambda: self._check_visible(True)),
+                             ("Clear", lambda: self._check(lambda name: False)),
+                             ("External Library", lambda: self._check(lambda n: n.startswith("external_"))),
+                             ("Generated", lambda: self._check(lambda n: n.startswith("gen_"))),
+                             ("Core 3", lambda: self._check(lambda n: n in CORE_MAPS)),
+                             ("Refresh", self.reload_maps)):
             button = QPushButton(text)
             button.clicked.connect(action)
             buttons.addWidget(button)
@@ -142,58 +143,58 @@ class BatchTab(QWidget):
         map_layout.addWidget(self.maps, 1)
         map_layout.addWidget(self.map_count)
 
-        # -- 算法 --
-        algo_box = QGroupBox("算法")
+        # -- Algorithms --
+        algo_box = QGroupBox("Algorithms")
         self.algorithms = QListWidget()
         self.algorithms.setSelectionMode(QAbstractItemView.NoSelection)
         for name, info in algorithms.items():
-            tag = "已知地图（参照）" if info.mode == KNOWN_MAP else "探索"
-            self.algorithms.addItem(_checkable(f"{name}　[{tag}]", name, checked=True))
+            tag = "Known-Map (Ref)" if info.mode == KNOWN_MAP else "Explore"
+            self.algorithms.addItem(_checkable(f"{name}  [{tag}]", name, checked=True))
         update_algorithms(self.algorithms, algorithms, self.rule)
         self.algorithms.setMaximumHeight(200)
         QVBoxLayout(algo_box).addWidget(self.algorithms)
 
-        # -- 设置 --
-        self.settings_box = QGroupBox("设置")
+        # -- Settings --
+        self.settings_box = QGroupBox("Settings")
         form = QFormLayout(self.settings_box)
         self.seed_first = QSpinBox(minimum=0, maximum=10**6, value=0)
-        self.seed_count = QSpinBox(minimum=1, maximum=100, value=1, suffix=" 个")
-        self.seed_count.setToolTip("每个种子单独运行一次；只影响随机算法与噪声观测")
-        self.repeats = QSpinBox(minimum=1, maximum=10, value=1, suffix=" 次")
-        self.repeats.setToolTip("同一组合重复运行，计算时间取中位数；正式计时建议 3 次")
+        self.seed_count = QSpinBox(minimum=1, maximum=100, value=1, suffix=" seeds")
+        self.seed_count.setToolTip("Runs once per seed; affects randomized algorithms and noisy sensors")
+        self.repeats = QSpinBox(minimum=1, maximum=10, value=1, suffix="x")
+        self.repeats.setToolTip("Repeats each combination and reports median compute time; 3x recommended for formal timing")
         self.budget = QSpinBox(minimum=0, maximum=10**6, value=0, singleStep=100)
-        self.budget.setSpecialValueText("默认 (20 × 格子数)")
-        self.memory = QCheckBox("另外运行一轮测量峰值内存（tracemalloc，较慢）")
-        self.output = QLineEdit(placeholderText="留空：results/local/batch-<时间>")
-        self.browse = QPushButton("选择…")
+        self.budget.setSpecialValueText("Default (20 × cells)")
+        self.memory = QCheckBox("Run an extra pass to measure peak memory (tracemalloc, slower)")
+        self.output = QLineEdit(placeholderText="Leave blank: results/local/batch-<timestamp>")
+        self.browse = QPushButton("Browse...")
         self.browse.clicked.connect(self._choose_output)
         out_row = QHBoxLayout()
         out_row.addWidget(self.output, 1)
         out_row.addWidget(self.browse)
         seed_row = QHBoxLayout()
-        seed_row.addWidget(QLabel("起始"))
+        seed_row.addWidget(QLabel("Start"))
         seed_row.addWidget(self.seed_first)
-        seed_row.addWidget(QLabel("数量"))
+        seed_row.addWidget(QLabel("Count"))
         seed_row.addWidget(self.seed_count)
-        form.addRow("随机种子", seed_row)
-        form.addRow("重复次数", self.repeats)
-        form.addRow("动作预算", self.budget)
+        form.addRow("Random Seeds", seed_row)
+        form.addRow("Repeats", self.repeats)
+        form.addRow("Action Budget", self.budget)
         form.addRow(self.memory)
-        form.addRow("输出目录", out_row)
+        form.addRow("Output Folder", out_row)
 
-        # -- 运行 --
-        run_box = QGroupBox("运行")
-        self.run_button = QPushButton("▶ 运行并导出")
+        # -- Execution --
+        run_box = QGroupBox("Run")
+        self.run_button = QPushButton("▶ Run & Export")
         self.run_button.clicked.connect(self.start)
-        self.stop_button = QPushButton("■ 停止")
+        self.stop_button = QPushButton("■ Stop")
         self.stop_button.setEnabled(False)
         self.stop_button.clicked.connect(self.stop)
-        self.open_button = QPushButton("打开结果文件夹")
+        self.open_button = QPushButton("Open Output Folder")
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self._open_output)
         self.progress = QProgressBar()
-        self.progress.setFormat("%v / %m（%p%）")
-        self.status = QLabel("选择地图和算法后点击运行。")
+        self.progress.setFormat("%v / %m (%p%)")
+        self.status = QLabel("Select maps and algorithms, then click Run.")
         self.status.setWordWrap(True)
         row = QHBoxLayout()
         for button in (self.run_button, self.stop_button, self.open_button):
@@ -203,7 +204,7 @@ class BatchTab(QWidget):
         run_layout.addWidget(self.progress)
         run_layout.addWidget(self.status)
 
-        self.table_title = QLabel("汇总（全部所选地图）：")
+        self.table_title = QLabel("Summary (All Selected Maps):")
         self.table = QTableWidget(0, len(SUMMARY_COLUMNS))
         self.table.setHorizontalHeaderLabels([c[0] for c in SUMMARY_COLUMNS])
         self.table.verticalHeader().hide()
@@ -264,19 +265,19 @@ class BatchTab(QWidget):
         self.progress.setRange(0, 100)
         self.progress.reset()
         self.open_button.setEnabled(False)
-        self.status.setText("选择地图和算法后点击运行。" if self.follows_rule_panel else "点击“运行计划”开始。")
+        self.status.setText("Select maps and algorithms, then click Run." if self.follows_rule_panel else "Click 'Run Plan' to start.")
 
     def _show_rule(self) -> None:
-        """规则标签与汇总表的列。"""
+        """Update the rule badge and summary table columns."""
         if self.follows_rule_panel:
             rule = self.rule
-            self.rule_label.setText(f"本页实验规则：{rule.title}"
-                                    + ("" if rule.is_basic else "（结果单独保存，不与基础规则混排）"))
+            self.rule_label.setText(f"Active Rule: {rule_title(rule)}"
+                                    + ("" if rule.is_basic else " (results saved separately from Basic Rules)"))
             self.rule_label.setStyleSheet(chip_style(rule.color, filled=not rule.is_basic))
             self._set_columns(rule)
         else:
-            self.rule_label.setText(f"正式计划 {self.plan_name} 使用计划自带的规则（见上方子实验列表），"
-                                    "不随顶部规则面板变化")
+            self.rule_label.setText(f"Formal plan '{self.plan_name}' uses its own built-in rules (see sub-experiments above), "
+                                    "independent of the top Rule Panel")
             self.rule_label.setStyleSheet(chip_style("#495057", filled=False))
 
     def _set_columns(self, rule: Ruleset) -> None:
@@ -297,15 +298,15 @@ class BatchTab(QWidget):
         if self.plan_name is not None:
             try:
                 self.plan_runs = self.plans[self.plan_name][0]()
-            except (Exception, SystemExit) as exc:   # 例如计划地图缺失（basic 计划会提示生成命令）
-                self.plan_info.setText(f"<b style='color:#c92a2a'>无法载入计划：</b>{exc}")
+            except (Exception, SystemExit) as exc:
+                self.plan_info.setText(f"<b style='color:#c92a2a'>Unable to load plan: </b>{exc}")
                 self.source.setCurrentIndex(0)
                 return
             self._load_plan_into_form(self.plan_runs)
-            self.run_button.setText("▶ 运行计划")
+            self.run_button.setText("▶ Run Plan")
         else:
             self.plan_info.setText("")
-            self.run_button.setText("▶ 运行并导出")
+            self.run_button.setText("▶ Run & Export")
             update_algorithms(self.algorithms, self.algorithm_infos, self.rule)
         self._set_editable(self.follows_rule_panel)
         self._reset_results()
@@ -336,17 +337,17 @@ class BatchTab(QWidget):
         self._update_count()
 
     def _refresh_plan_info(self) -> None:
-        """子实验列表：规则、规模与已有结果。"""
-        lines = ["<table cellspacing='4'><tr><th align='left'>子实验</th><th align='left'>规则</th>"
-                 "<th align='right'>组合数</th><th align='left'>已有结果</th></tr>"]
+        """Display sub-experiments table: rule, run count, and existing results."""
+        lines = ["<table cellspacing='4'><tr><th align='left'>Sub-experiment</th><th align='left'>Rule</th>"
+                 "<th align='right'>Combinations</th><th align='left'>Existing Results</th></tr>"]
         for run, out in zip(self.plan_runs, self._plan_outputs(self.plan_runs)):
             rows = existing_rows(out)
-            state = "—" if rows is None else (f"✓ {rows} 条" if rows == run.expected_rows else f"⚠ {rows} 条（不完整）")
-            lines.append(f"<tr><td>{run.experiment}</td><td style='color:{run.rule.color}'>{run.rule.title}</td>"
+            state = "—" if rows is None else (f"✓ {rows} rows" if rows == run.expected_rows else f"⚠ {rows} rows (incomplete)")
+            lines.append(f"<tr><td>{run.experiment}</td><td style='color:{run.rule.color}'>{rule_title(run.rule)}</td>"
                          f"<td align='right'>{run.expected_rows:,}</td><td>{state}</td></tr>")
         total = sum(run.expected_rows * run.repeats for run in self.plan_runs)
-        lines.append(f"</table>共 {len(self.plan_runs)} 个子实验，{total:,} 次运行（含计时重复）。"
-                     "表单为计划设置（只读）；运行与命令行 <code>--plan</code> 相同。")
+        lines.append(f"</table>Total: {len(self.plan_runs)} sub-experiment(s), {total:,} runs (incl. timing repeats). "
+                     "Form settings are read-only; matches CLI <code>--plan</code>.")
         self.plan_info.setText("".join(lines))
 
     def _set_editable(self, editable: bool) -> None:
@@ -404,25 +405,22 @@ class BatchTab(QWidget):
             item.setHidden(bool(text) and text not in item.text().lower())
 
     def _update_count(self) -> None:
-        """更新“已选 n / 共 N 张”的提示。"""
-        self.map_count.setText(f"已选 {len(self.selected_maps())} / 共 {self.maps.count()} 张")
+        """Update selected map count label."""
+        self.map_count.setText(f"Selected {len(self.selected_maps())} / {self.maps.count()} maps")
 
     def _choose_output(self) -> None:
-        """选择输出目录。"""
-        path = QFileDialog.getExistingDirectory(self, "选择输出目录", str(LOCAL_RESULTS))
+        """Choose output folder."""
+        path = QFileDialog.getExistingDirectory(self, "Choose Output Folder", str(LOCAL_RESULTS))
         if path:
             self.output.setText(path)
 
-    # -- 运行 -------------------------------------------------------------
+    # -- Execution --------------------------------------------------------
     def start(self, *, confirm: bool = True) -> bool:
-        """按当前来源创建实验队列并开始分批运行；无法开始时返回 False。
-
-        正式计划覆盖已有结果前会确认（confirm=False 时不询问，供测试与脚本调用）。
-        """
+        """Build experiment queue and begin incremental execution."""
         if self.plan_name is None:
             maps, algorithms = self.selected_maps(), self.selected_algorithms()
             if not maps or not algorithms:
-                QMessageBox.information(self, "批量实验", "请至少勾选一张地图和一个算法。")
+                QMessageBox.information(self, "Batch Experiments", "Please select at least one map and one algorithm.")
                 return False
             first = self.seed_first.value()
             run = ExperimentRun(maps, algorithms, seeds=list(range(first, first + self.seed_count.value())),
@@ -433,14 +431,15 @@ class BatchTab(QWidget):
             out = Path(text) if text else LOCAL_RESULTS / f"batch-{datetime.now():%Y%m%d-%H%M%S}"
             self.queue = [(run, out)]
         else:
-            runs = self.plans[self.plan_name][0]()            # 重新构建：每次运行使用全新的 ExperimentRun
+            runs = self.plans[self.plan_name][0]()
             outputs = self._plan_outputs(runs)
             existing = [o.name for o in outputs if existing_rows(o) is not None]
             if existing and confirm:
                 answer = QMessageBox.question(
-                    self, "运行正式计划",
-                    f"计划 {self.plan_name} 的 {len(existing)} 个子实验已有结果（{', '.join(existing)}），"
-                    f"重新运行会在每个子实验完成后覆盖它。\n未完成就停止的子实验不会写入。继续吗？")
+                    self, "Run Formal Plan",
+                    f"{len(existing)} sub-experiment(s) in plan '{self.plan_name}' already have results ({', '.join(existing)}). "
+                    "Re-running will overwrite each sub-experiment upon completion.\n"
+                    "Unfinished sub-experiments stopped early will not be written. Continue?")
                 if answer != QMessageBox.Yes:
                     return False
             self.queue = list(zip(runs, outputs))
@@ -454,7 +453,7 @@ class BatchTab(QWidget):
         return True
 
     def _begin(self, index: int) -> None:
-        """开始队列中的第 index 个子实验。"""
+        """Start sub-experiment at index in the queue."""
         self.queue_index = index
         self.run, self.output_dir = self.queue[index]
         self.tasks, self.position = self.run.tasks(), 0
@@ -463,13 +462,13 @@ class BatchTab(QWidget):
 
     def _update_status(self) -> None:
         run = self.run
-        prefix = f"子实验 {self.queue_index + 1}/{len(self.queue)}「{run.experiment}」· " if len(self.queue) > 1 else ""
-        self.status.setText(f"运行中：{prefix}{run.rule.title} · {len(run.maze_paths)} 张地图 × "
-                            f"{len(run.algorithms)} 个算法 × {len(run.seeds)} 个种子 · "
+        prefix = f"Sub-experiment {self.queue_index + 1}/{len(self.queue)} '{run.experiment}' · " if len(self.queue) > 1 else ""
+        self.status.setText(f"Running: {prefix}{rule_title(run.rule)} · {len(run.maze_paths)} maps × "
+                            f"{len(run.algorithms)} algorithms × {len(run.seeds)} seeds · "
                             f"{self.position}/{len(self.tasks)}")
 
     def stop(self) -> None:
-        """停止运行。自选实验导出已完成的部分；正式计划不导出未完成的子实验（已完成的子实验保留）。"""
+        """Stop execution. Custom runs export partial results; formal plans discard unfinished sub-experiments."""
         if self.run is None or not self.timer.isActive():
             return
         self.timer.stop()
@@ -479,23 +478,23 @@ class BatchTab(QWidget):
             self.run.experiment = "batch (stopped)"
             self._export_current(stopped=True)
             return
-        kept = "、".join(p.name for p in self.exported) or "无"
-        self.status.setText(f"已停止。已完成并导出的子实验：{kept}；未完成的子实验没有写入正式结果目录。")
+        kept = ", ".join(p.name for p in self.exported) or "None"
+        self.status.setText(f"Stopped. Completed and exported: {kept}; unfinished sub-experiments were not written.")
         self._refresh_plan_info()
 
     def run_to_end(self) -> None:
-        """不经定时器、直接运行剩余全部组合并导出（供测试与脚本调用）。"""
+        """Run all remaining tasks synchronously without timer (for tests/scripts)."""
         self.timer.stop()
         while self.run is not None and self._advance(deadline=None):
             pass
 
     def _tick(self) -> None:
-        """定时器回调：在时间片内尽量多运行几个组合，然后更新进度。"""
+        """Timer callback: execute tasks within a short time slice to keep UI responsive."""
         if not self._advance(deadline=perf_counter() + TIME_SLICE):
             self.timer.stop()
 
     def _advance(self, deadline: float | None) -> bool:
-        """推进当前子实验；子实验完成时导出并进入下一个。返回是否还有剩余工作。"""
+        """Advance current sub-experiment; export when done and proceed to next."""
         while self.position < len(self.tasks) and (deadline is None or perf_counter() < deadline):
             self.run.run_task(*self.tasks[self.position])
             self.position += 1
@@ -511,36 +510,36 @@ class BatchTab(QWidget):
             self._begin(self.queue_index + 1)
             return True
         self._set_running(False)
-        names = "、".join(p.name for p in self.exported)
+        names = ", ".join(p.name for p in self.exported)
         where = self.exported[-1] if len(self.exported) == 1 else self.exported[-1].parent
-        self.status.setText(f"完成，{self.run.rule.title if len(self.queue) == 1 else names}，"
-                            f"{self.done_before} 次运行的结果已导出到：{where}")
+        self.status.setText(f"Completed: {rule_title(self.run.rule) if len(self.queue) == 1 else names} — "
+                            f"{self.done_before} run(s) exported to: {where}")
         if self.plan_name:
             self._refresh_plan_info()
         return False
 
     def _export_current(self, stopped: bool = False) -> bool:
-        """导出当前子实验并显示其汇总；没有记录或导出失败时返回 False。"""
+        """Export current sub-experiment and update the summary table."""
         if not self.run.rows:
-            self.status.setText("已停止，没有完成的运行。")
+            self.status.setText("Stopped with no completed runs.")
             return False
         try:
             out = write_outputs(self.run, self.output_dir)
         except OSError as exc:
-            QMessageBox.warning(self, "导出失败", str(exc))
+            QMessageBox.warning(self, "Export Failed", str(exc))
             return False
         self.exported.append(out)
         self._show_summary(out)
         self.open_button.setEnabled(True)
         if stopped:
-            self.status.setText(f"已停止，{self.run.rule.title}，{len(self.run.rows)} 次运行的结果已导出到：{out}")
+            self.status.setText(f"Stopped: {rule_title(self.run.rule)} — {len(self.run.rows)} run(s) exported to: {out}")
         return True
 
     def _show_summary(self, out: Path) -> None:
-        """读取 summary.csv 中“全部地图”一组，显示在表格中。"""
+        """Read the ALL map group from summary.csv and populate the table."""
         with (out / "summary.csv").open(encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if r["map_group"] == "ALL"]
-        self.table_title.setText(f"汇总（全部地图）：{out.name if len(self.queue) > 1 else '本次实验'}")
+        self.table_title.setText(f"Summary (All Maps): {out.name if len(self.queue) > 1 else 'Current Run'}")
         self.table.setRowCount(len(rows))
         for i, row in enumerate(rows):
             for j, (_, key) in enumerate(self.columns):

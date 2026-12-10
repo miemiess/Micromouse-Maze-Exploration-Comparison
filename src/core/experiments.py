@@ -63,6 +63,8 @@ FLOW_RUN_FIELDS = ["explore_cost", "return_cost", "sprint_cost", "optimal_sprint
 FLOW_SUMMARY_FIELDS = ["mean_explore_cost", "mean_sprint_ratio", "mean_total_score"]
 RULE_SUMMARY_FIELDS = ["mean_rule_cost", "mean_rule_cost_ratio", "median_rule_cost_ratio",
                        "max_rule_cost_ratio"]
+# 测量峰值内存（measure_memory）时追加的列（KiB，含成功与失败运行）；不测量时不写，输出格式不变。
+MEMORY_SUMMARY_FIELDS = ["median_peak_memory_kib", "max_peak_memory_kib"]
 
 
 # ====================================================================== 地图与分组
@@ -318,6 +320,12 @@ def summarize(rows: list[dict]) -> list[dict]:
                 "mean_sprint_ratio": mean([r["sprint_ratio"] for r in ok]),
                 "mean_total_score": mean([r["total_score"] for r in ok]),
             })
+        memory = [r["peak_memory_bytes"] / 1024 for r in runs if r.get("peak_memory_bytes", "") != ""]
+        if memory:
+            summary[-1].update({
+                "median_peak_memory_kib": round(statistics.median(memory), 1),
+                "max_peak_memory_kib": round(max(memory), 1),
+            })
     return summary
 
 
@@ -338,6 +346,8 @@ def write_outputs(run: ExperimentRun, out_dir: Path, *, plot: bool = True) -> Pa
             fields.extend(RULE_SUMMARY_FIELDS)
         if run.has_flow:
             fields.extend(FLOW_SUMMARY_FIELDS)
+        if run.measure_memory:
+            fields.extend(MEMORY_SUMMARY_FIELDS)
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         writer.writerows(summary)
@@ -387,6 +397,13 @@ def summary_markdown(summary: list[dict]) -> str:
                       "| --- | --- | --- | --- | --- |"]
             lines += [f"| {s['map_group']} | {s['algorithm']} | {s['mean_explore_cost']} | "
                       f"{s['mean_sprint_ratio']} | {s['mean_total_score']} |" for s in rows]
+            lines.append("")
+        if any("median_peak_memory_kib" in s for s in rows):
+            lines += ["峰值内存（tracemalloc 单独运行一轮，整局 Python 对象峰值，含环境记录的轨迹；KiB）：", "",
+                      "| 地图组 | 算法 | 中位数 | 最大 |",
+                      "| --- | --- | --- | --- |"]
+            lines += [f"| {s['map_group']} | {s['algorithm']} | {s.get('median_peak_memory_kib', '')} | "
+                      f"{s.get('max_peak_memory_kib', '')} |" for s in rows]
             lines.append("")
     return "\n".join(lines)
 
@@ -458,7 +475,9 @@ def plot_all(result_dir: Path) -> list[Path]:
     消融变体（类属性 ablation_of 非空的算法）不进主图；每个有消融变体的算法另画 ablation_<算法名>.png，
     包含它的消融基线（类属性 ablation_baseline）、全部变体与完整版。
     生成：ratio_by_group.png（各地图组的平均“步数 / 最短路”，对数坐标）、success_by_group.png（成功率）、
-    compute_time.png（各算法计算时间中位数）、expanded_nodes.png（已知地图算法的扩展节点数）。
+    repeat_visits_by_group.png / turns_by_group.png（平均重复访问 / 转向次数）、
+    compute_time.png（各算法计算时间中位数）、expanded_nodes.png（已知地图算法的扩展节点数）；
+    测量了峰值内存时另画 peak_memory.png。
     图中文字使用英文，避免默认字体缺少中文字形；数值表见同目录 summary.md。
     """
     result_dir = Path(result_dir)
@@ -508,6 +527,19 @@ def plot_all(result_dir: Path) -> list[Path]:
         _style(ax, "Success rate within budget", "success rate")
         save(fig, "success_by_group.png")
 
+        # 重复访问与转向：随机游走可达数千、乐观规划可为 0，用 symlog（0～1 线性、其上对数）。
+        for key, name, title in (
+                ("mean_repeat_visits", "repeat_visits_by_group.png",
+                 "Repeat visits per run (successful runs, mean)"),
+                ("mean_turns", "turns_by_group.png", "90-degree turns per run (successful runs, mean)")):
+            fig, ax = plt.subplots(figsize=(max(7, 1.3 * len(groups) + 3), 4.5))
+            _grouped_bars(ax, groups, explorers, lambda g, a, k=key: (lookup.get((g, a)) or {}).get(k))
+            ax.set_yscale("symlog", linthresh=1)
+            top = max((r.get(key) or 0 for r in explore), default=1)
+            ax.set_ylim(0, max(10, top) * 30)  # 上方留白给图例，避免遮住最高的柱子
+            _style(ax, title, "count (symlog scale)")
+            save(fig, name)
+
         if any(r.get("mean_rule_cost_ratio") is not None for r in explore):
             fig, ax = plt.subplots(figsize=(max(7, 1.3 * len(groups) + 3), 4.5))
             _grouped_bars(ax, groups, explorers,
@@ -529,6 +561,20 @@ def plot_all(result_dir: Path) -> list[Path]:
         ax.set_xlabel("milliseconds (log scale)", color=INK)
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         save(fig, "compute_time.png")
+
+    measured = [r for r in everyone if r.get("median_peak_memory_kib") is not None]
+    if measured:
+        measured.sort(key=lambda r: r["median_peak_memory_kib"])
+        fig, ax = plt.subplots(figsize=(7, 0.45 * len(measured) + 1.5))
+        ax.barh([r["algorithm"] + (" (reference)" if r["algorithm"] in REFERENCE_COLORS else "")
+                 for r in measured], [r["median_peak_memory_kib"] for r in measured],
+                color=[REFERENCE_COLORS.get(r["algorithm"], _color(r["algorithm"], i))
+                       for i, r in enumerate(measured)], height=0.6)
+        ax.set_xscale("log")
+        _style(ax, "Peak Python memory per run (tracemalloc, median, all maps)", "")
+        ax.set_xlabel("KiB (log scale; includes the environment's trajectory record)", color=INK)
+        ax.grid(axis="x", color=GRID, linewidth=0.8)
+        save(fig, "peak_memory.png")
 
     planners = sorted({r["algorithm"] for r in known})
     if planners:

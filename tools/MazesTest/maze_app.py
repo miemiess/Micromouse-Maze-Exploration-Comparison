@@ -1,16 +1,17 @@
-"""电脑鼠迷宫探索桌面应用（PySide6）的启动入口，也支持不打开窗口的批量导出。
+"""Entry point for the Micromouse Maze Explorer desktop application (PySide6).
+Also supports headless batch export and batch maze generation.
 
-打开应用：
-    python tools/MazesTest/maze_app.py                                   # 打开 地图库中的第一张地图
+Launch the desktop app:
+    python tools/MazesTest/maze_app.py                                   # Open first map in library
     python tools/MazesTest/maze_app.py mazes/classic/external_uk2011f.json
-    python tools/MazesTest/maze_app.py --version                         # 显示版本号
+    python tools/MazesTest/maze_app.py --version                         # Print version
 
-批量导出（不显示窗口，默认输出到 results/local/figures/，不提交）：
-    python tools/MazesTest/maze_app.py --export "mazes/classic/*.json"                       # 每张地图一张 PNG
-    python tools/MazesTest/maze_app.py --export "mazes/classic/*.json" --strategy flood_fill  # 运行到结束后的画面
+Headless batch export (default output: results/local/figures/):
+    python tools/MazesTest/maze_app.py --export "mazes/classic/*.json"
+    python tools/MazesTest/maze_app.py --export "mazes/classic/*.json" --strategy flood_fill
     python tools/MazesTest/maze_app.py --export mazes/classic/external_uk2011f.json --strategy dfs --gif
 
-批量生成地图到地图库 mazes/classic/（同名文件跳过；实验计划的生成地图集即由此产生）：
+Batch generate mazes into mazes/classic/ (existing files are skipped):
     python tools/MazesTest/maze_app.py --generate backtracker wilson prim kruskal --loops 0 10 30 --seeds 1 10
 """
 
@@ -32,29 +33,29 @@ ICON = Path(__file__).resolve().parent / "app" / "icon.png"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """定义命令行参数。"""
+    """Define CLI arguments."""
     parser = argparse.ArgumentParser(
-        description="电脑鼠迷宫探索桌面应用",
+        description="Micromouse Maze Explorer desktop application",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
-    parser.add_argument("maze", nargs="?", help="启动时打开的迷宫 JSON")
+    parser.add_argument("maze", nargs="?", help="Maze JSON file to open on startup")
     parser.add_argument("--rule", default="basic", metavar="SPEC",
-                        help="规则，默认 basic；如 turn_cost、turn_cost:weight=2、motion_time")
+                        help="Rule specification (default: basic; e.g., turn_cost, turn_cost:weight=2, motion_time)")
     parser.add_argument("--export", nargs="+", metavar="MAZE",
-                        help="批量导出这些迷宫的图片后退出（可用通配符）")
+                        help="Batch export PNGs for these mazes and exit (wildcards supported)")
     parser.add_argument("-o", "--output", default=str(ROOT / "results" / "local" / "figures"),
-                        help="导出目录，默认 results/local/figures")
-    parser.add_argument("--strategy", help="导出时先用该算法运行到结束，画出最终状态")
-    parser.add_argument("--seed", type=int, default=None, help="传给策略的随机种子")
-    parser.add_argument("--gif", action="store_true", help="同时导出完整过程 GIF（需要 --strategy）")
-    parser.add_argument("--size", type=int, default=900, help="PNG 宽度（像素）")
+                        help="Output directory (default: results/local/figures)")
+    parser.add_argument("--strategy", help="Run this strategy to completion before rendering")
+    parser.add_argument("--seed", type=int, default=None, help="Random seed passed to strategy")
+    parser.add_argument("--gif", action="store_true", help="Also export full-run GIF (requires --strategy)")
+    parser.add_argument("--size", type=int, default=900, help="PNG width in pixels")
     parser.add_argument("--generate", nargs="+", metavar="ALGORITHM",
-                        help="批量生成地图：生成算法（backtracker / wilson / prim / kruskal）")
-    parser.add_argument("--loops", nargs="+", type=int, default=[0], help="环路比例（百分比），可多个")
+                        help="Batch generate maps using generators (backtracker / wilson / prim / kruskal)")
+    parser.add_argument("--loops", nargs="+", type=int, default=[0], help="Loop percentage(s)")
     parser.add_argument("--seeds", nargs=2, type=int, default=[1, 10], metavar=("FIRST", "LAST"),
-                        help="种子范围（含两端），默认 1 10")
+                        help="Inclusive seed range (default: 1 10)")
     parser.add_argument("--maze-size", nargs=2, type=int, default=[16, 16], metavar=("W", "H"),
-                        help="生成地图的宽和高，默认 16 16")
+                        help="Generated maze width and height (default: 16 16)")
     return parser
 
 

@@ -157,8 +157,8 @@ def report_crash(workspace: Path | None) -> Path | None:
             from PySide6.QtWidgets import QApplication, QMessageBox
             app = QApplication.instance() or QApplication(sys.argv[:1])  # noqa: F841  弹窗前需要
             tail = "\n".join(text.strip().splitlines()[-6:])
-            QMessageBox.critical(None, "电脑鼠迷宫探索：启动失败",
-                                 f"程序启动时出错，详细信息已写入：\n{log}\n\n{tail}")
+            QMessageBox.critical(None, "Micromouse Maze Explorer: Startup Failed",
+                                 f"An error occurred while starting the application. Details have been written to:\n{log}\n\n{tail}")
         except Exception:  # noqa: BLE001  弹窗失败时只保留日志
             pass
     return log
@@ -178,28 +178,28 @@ def _smoke_checks(app) -> list[str]:
     from simulation import ROOT, Maze
 
     windows = [w for w in app.topLevelWidgets() if isinstance(w, MainWindow)]
-    assert windows and windows[0].isVisible(), "主窗口没有显示"
+    assert windows and windows[0].isVisible(), "Main window is not visible"
     window = windows[0]
-    assert f"v{__version__}" in window.windowTitle(), f"标题中没有版本号：{window.windowTitle()}"
+    assert f"v{__version__}" in window.windowTitle(), f"Version missing from window title: {window.windowTitle()}"
     status = window.statusBar().currentMessage()
-    assert "导入失败" not in status, status
+    assert "Failed to import" not in status, status
     names = [name for name, info in window.algorithms.items() if BASIC.supports(info)]
     maps = window.library.maps()
-    assert names and maps, f"算法 {len(names)} 个，地图 {len(maps)} 张"
+    assert names and maps, f"Found {len(names)} algorithms and {len(maps)} maps"
     lines = [f"version {__version__}", f"root {ROOT}", f"algorithms {len(window.algorithms)}",
              f"maps {len(maps)}"]
 
     maze_path = ROOT / "mazes" / "classic" / "external_uk2011f.json"
     run = ExperimentRun([maze_path if maze_path.is_file() else maps[0]], names, experiment="smoke")
     rows = run.run_all()
-    assert len(rows) == len(names), f"运行 {len(rows)} 次，应为 {len(names)} 次"
+    assert len(rows) == len(names), f"Ran {len(rows)} times, expected {len(names)}"
     with tempfile.TemporaryDirectory() as tmp:
         out = write_outputs(run, Path(tmp) / "smoke")
         figures = sorted(p.name for p in (out / "figures").glob("*.png"))
-        assert figures, "没有生成统计图"
+        assert figures, "No summary figures were generated"
         png = save_png(render_image(Maze.from_json(run.maze_paths[0]), size=300, title="smoke"),
                        Path(tmp) / "canvas.png")
-        assert png.stat().st_size > 0, "画布导出为空"
+        assert png.stat().st_size > 0, "Exported canvas PNG is empty"
     statuses = Counter(row["status"] for row in rows)
     lines.append(f"runs {len(rows)}: " + ", ".join(f"{k} {v}" for k, v in sorted(statuses.items())))
     lines.append(f"figures {len(figures)}")
@@ -227,7 +227,7 @@ def install_smoke_test(report: Path) -> None:
 def main() -> int:
     """同步工作区，再从工作区导入并运行上位机；启动失败时记录日志并弹窗。"""
     if not getattr(sys, "frozen", False):
-        sys.exit("launcher.py 只用于打包版；源码运行请使用：python tools/MazesTest/maze_app.py")
+        sys.exit("launcher.py is for packaged builds only; run from source with: python tools/MazesTest/maze_app.py")
     import multiprocessing
     multiprocessing.freeze_support()
 
@@ -237,7 +237,7 @@ def main() -> int:
         counts = sync_workspace(Path(sys._MEIPASS) / "project", workspace)
         redirect_output(workspace)
         if counts:
-            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} 工作区已同步：{workspace} {dict(counts)}", file=sys.stderr)
+            print(f"{datetime.now():%Y-%m-%d %H:%M:%S} Workspace synced: {workspace} {dict(counts)}", file=sys.stderr)
         # PyInstaller 默认每次启动用临时 matplotlib 配置目录（每次重建字体缓存）；改为工作区内的固定目录。
         os.environ["MPLCONFIGDIR"] = str(workspace / ".cache" / "matplotlib")
         sys.path[:0] = [str(workspace / "tools" / "MazesTest"), str(workspace / "src")]

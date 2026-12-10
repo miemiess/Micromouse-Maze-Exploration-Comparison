@@ -23,43 +23,48 @@ from core.rules import BASIC, Ruleset, parse_rule  # noqa: E402
 
 from . import APP_NAME, REPO_URL, __version__
 from .batch_tab import BatchTab
+from .i18n import rule_title
 from .rule_bar import RulePanel, chip_style
 from .tabs import CompareTab, EditorTab, RunTab
 
-MAZE_DIR = ROOT / "mazes" / "classic"  # 项目的地图目录：全部地图统一放在这里
+MAZE_DIR = ROOT / "mazes" / "classic"  # Project maze library directory
 
-HELP_TEXT = """<h3>电脑鼠迷宫探索</h3>
-<p><b>地图</b>：下拉框中列出地图库 mazes/classic/ 中的全部地图。
-"导入"会先验证文件是否为合法迷宫，再复制进地图库；"导出"把当前地图另存到任意位置；
-"保存到地图库"把编辑结果写回地图库。</p>
-<p><b>外部迷宫只读</b>：external_*.json 是整理好的外部迷宫库地图，不会被覆盖。修改后保存时自动另存为
-新地图（例如 external_uk2011f → uk2011f_edit），metadata 中记录 derived_from。</p>
-<p><b>实时运行</b>：选择算法后点"运行"或"单步"。算法与实验使用同一个环境（src/core/environment.py），
-统计数字就是环境真实记录的结果。</p>
+HELP_TEXT = """<h3>Micromouse Maze Explorer</h3>
+<p><b>Maps</b>: The dropdown lists all maps in the library (mazes/classic/).
+<b>Import</b> validates an external JSON file before copying it into the library;
+<b>Export</b> saves a copy of the current map anywhere;
+<b>Save to Library</b> writes edits back to the library.</p>
+<p><b>Read-only External Mazes</b>: external_*.json files are curated competition mazes and are never overwritten.
+Saving edits automatically creates a new map (e.g., external_uk2011f → uk2011f_edit) and records derived_from in metadata.</p>
+<p><b>Live Run</b>: Choose an algorithm and click Run or Step. The app shares the exact same environment
+(src/core/environment.py) as batch experiments, so all displayed statistics match formal evaluation rules.</p>
 <ul>
-<li>黑色墙：电脑鼠已观测到的墙；灰色墙：还没观测到的墙（迷雾模式下隐藏）；</li>
-<li>红色粗线：这一步刚发现的墙；紫色虚线：策略当前打算走的路线；</li>
-<li>Flood-Fill 撞上新墙时路线会改变，事件日志中记录为"路线重新规划"。</li>
+<li>Black walls: observed by the mouse; Gray walls: unobserved (hidden in Fog Mode);</li>
+<li>Thick red lines: walls newly discovered on this step; Purple dashed line: current planned route;</li>
+<li>When Flood-Fill encounters a new wall and changes route, the event log records "Route replanned".</li>
 </ul>
-<p><b>同屏对比</b>：勾选 2~4 个探索算法，在同一张地图上同步推进，表格中成功且步数最少的一行标绿。</p>
-<p><b>已知地图规划</b>：BFS 等一开始就拿到完整地图的算法单独成页，作为参照，
-不与探索算法放在同一个对比里（README 规定两类分开比较）。</p>
-<p><b>批量实验</b>：勾选多张地图和多个算法，批量运行（不显示动画），自动导出 runs.csv、summary.csv、metadata.json 和图表到 results/local/；正式实验规则见 Docs/basic/experiment-plan.md。</p>
-<p><b>地图编辑</b>：点击格子边缘加墙/拆墙，切换工具设置起点和目标；可新建、随机生成（记录种子）。</p>
-<p>新算法：在 src/ext/algorithms/ 中新建文件，按 src/core/algorithm_api.py 的接口写一个类，重启应用后自动出现在对应页面；
-实现可选的 debug_view() 即可显示距离、路线等内部状态（格式见 tools/MazesTest/README.md）。</p>"""
+<p><b>Side-by-Side Compare</b>: Check 2–4 exploration algorithms to run them simultaneously on the same map.
+The successful row with the best score is highlighted in green.</p>
+<p><b>Known-Map Planning</b>: Full-map reference planners (such as BFS and A*) live on a separate tab
+and are not mixed with unknown-map exploration algorithms.</p>
+<p><b>Batch Experiments</b>: Select maps and algorithms (or a registered formal plan) to run headlessly
+and export runs.csv, summary.csv, summary.md, metadata.json, and figures.</p>
+<p><b>Map Editor</b>: Click cell edges to toggle walls, switch tools to set Start and Goal cells,
+or create/generate new mazes with reproducible seeds.</p>
+<p><b>Custom Algorithms</b>: Add a new file under src/ext/algorithms/ implementing the interface in
+src/core/algorithm_api.py and restart the app. Optional debug_view() enables overlays for distances and plans.</p>"""
 
 
 def about_text() -> str:
-    """“关于”对话框的内容：版本号、运行方式、数据目录与运行环境。"""
-    mode = "打包版（无需安装 Python）" if getattr(sys, "frozen", False) else "源码运行"
-    return (f"<h3>电脑鼠迷宫探索 v{__version__}</h3>"
-            f"<p>{APP_NAME} · {mode}</p>"
-            f"<p><b>数据目录</b>：{ROOT}<br>地图库 mazes/、导出的图片和实验结果 results/、"
-            f"算法源码 src/ 都在这里（菜单“帮助 → 打开数据目录”）。</p>"
+    """About dialog content: version, runtime mode, data directory, and environment."""
+    mode = "Standalone Package (No Python required)" if getattr(sys, "frozen", False) else "Running from Source"
+    return (f"<h3>{APP_NAME} v{__version__}</h3>"
+            f"<p>{mode}</p>"
+            f"<p><b>Data Directory</b>: {ROOT}<br>The map library (mazes/), exported figures and results (results/), "
+            f"and algorithm source code (src/) are stored here (Help → Open Data Folder).</p>"
             f"<p>Python {platform.python_version()} · Qt {qVersion()} · PySide6 {PYSIDE_VERSION}"
             f" · {platform.system()} {platform.machine()}</p>"
-            f'<p>项目主页与新版本下载：<a href="{REPO_URL}">{REPO_URL}</a></p>')
+            f'<p>Project Home &amp; Releases: <a href="{REPO_URL}">{REPO_URL}</a></p>')
 
 
 class MainWindow(QMainWindow):
@@ -94,14 +99,14 @@ class MainWindow(QMainWindow):
         self.editor_tab.batchGenerated.connect(self.save_generated_batch)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self.run_tab, "▶ 实时运行")
-        self.tabs.addTab(self.compare_tab, "⚖ 同屏对比")
-        self.tabs.addTab(self.known_tab, "◎ 已知地图规划")
-        self.tabs.addTab(self.batch_tab, "▦ 批量实验")
-        self.tabs.addTab(self.editor_tab, "✎ 地图编辑")
+        self.tabs.addTab(self.run_tab, "▶ Live Run")
+        self.tabs.addTab(self.compare_tab, "⚖ Compare")
+        self.tabs.addTab(self.known_tab, "◎ Known-Map Planning")
+        self.tabs.addTab(self.batch_tab, "▦ Batch Experiments")
+        self.tabs.addTab(self.editor_tab, "✎ Map Editor")
         self.tabs.currentChanged.connect(self._on_tab_changed)
 
-        # 规则面板横跨顶部，始终可见；标签页边框随规则换色。
+        # Rule panel spans the top and stays visible; tab border color follows the active rule.
         self.rule_panel = RulePanel()
         self.rule_panel.ruleRequested.connect(self.select_rule)
         central = QWidget()
@@ -114,12 +119,12 @@ class MainWindow(QMainWindow):
 
         self._build_toolbar_and_menu()
         if errors:
-            self.statusBar().showMessage("以下算法文件导入失败：" + "；".join(errors))
+            self.statusBar().showMessage("Failed to import algorithm files: " + "; ".join(errors))
         elif not self.algorithms:
-            self.statusBar().showMessage("src/basic/algorithms/ 与 src/ext/algorithms/ 中没有找到符合接口的算法")
+            self.statusBar().showMessage("No compatible algorithms found in src/basic/algorithms/ or src/ext/algorithms/")
         else:
             self.statusBar().showMessage(
-                f"探索算法：{', '.join(explorers) or '无'}；已知地图算法：{', '.join(planners) or '无'}")
+                f"Exploration: {', '.join(explorers) or 'None'} | Known-map: {', '.join(planners) or 'None'}")
 
         candidates = self.library.maps()
         if initial is not None:
@@ -132,10 +137,10 @@ class MainWindow(QMainWindow):
     # -- 界面 -------------------------------------------------------------
     def _build_toolbar_and_menu(self) -> None:
         """创建地图工具栏（下拉框、导入、导出、保存）和菜单。"""
-        toolbar = QToolBar("地图")
+        toolbar = QToolBar("Map")
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
-        toolbar.addWidget(QLabel(" 地图： "))
+        toolbar.addWidget(QLabel(" Map: "))
         self.map_combo = QComboBox()
         self.map_combo.setMinimumWidth(300)
         self.map_combo.activated.connect(self._on_map_chosen)
@@ -144,31 +149,31 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.rule_status)
         self._apply_rule_style()
 
-        import_action = QAction("导入地图…", self, shortcut=QKeySequence.Open)
-        import_action.setToolTip("验证外部迷宫文件，合法后复制进地图库 mazes/classic/")
+        import_action = QAction("Import Map...", self, shortcut=QKeySequence.Open)
+        import_action.setToolTip("Validate an external maze JSON file and copy it into mazes/classic/")
         import_action.triggered.connect(self.import_dialog)
-        export_action = QAction("导出地图…", self, shortcut=QKeySequence.SaveAs)
-        export_action.setToolTip("把当前地图另存到任意位置")
+        export_action = QAction("Export Map...", self, shortcut=QKeySequence.SaveAs)
+        export_action.setToolTip("Save a copy of the current map to any location")
         export_action.triggered.connect(self.export_dialog)
-        save_action = QAction("保存到地图库", self, shortcut=QKeySequence.Save)
+        save_action = QAction("Save to Library", self, shortcut=QKeySequence.Save)
         save_action.triggered.connect(self.save_to_library)
-        quit_action = QAction("退出", self, shortcut=QKeySequence.Quit)
+        quit_action = QAction("Quit", self, shortcut=QKeySequence.Quit)
         quit_action.triggered.connect(self.close)
-        help_action = QAction("使用说明", self, shortcut=QKeySequence.HelpContents)
-        help_action.triggered.connect(lambda: QMessageBox.information(self, "使用说明", HELP_TEXT))
-        folder_action = QAction("打开数据目录", self)
-        folder_action.setToolTip("在文件管理器中打开地图库、导出结果和算法源码所在的目录")
+        help_action = QAction("User Guide", self, shortcut=QKeySequence.HelpContents)
+        help_action.triggered.connect(lambda: QMessageBox.information(self, "User Guide", HELP_TEXT))
+        folder_action = QAction("Open Data Folder", self)
+        folder_action.setToolTip("Open the directory containing the map library, exported results, and algorithm source code")
         folder_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(ROOT))))
-        about_action = QAction("关于", self)
-        about_action.setMenuRole(QAction.AboutRole)  # macOS 下放进应用菜单
-        about_action.triggered.connect(lambda: QMessageBox.about(self, f"关于 {APP_NAME}", about_text()))
+        about_action = QAction("About", self)
+        about_action.setMenuRole(QAction.AboutRole)  # Placed in application menu on macOS
+        about_action.triggered.connect(lambda: QMessageBox.about(self, f"About {APP_NAME}", about_text()))
 
         toolbar.addActions([import_action, export_action, save_action])
-        file_menu = self.menuBar().addMenu("文件")
+        file_menu = self.menuBar().addMenu("File")
         file_menu.addActions([import_action, export_action, save_action])
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
-        self.menuBar().addMenu("帮助").addActions([help_action, folder_action, about_action])
+        self.menuBar().addMenu("Help").addActions([help_action, folder_action, about_action])
 
     # -- 规则 -------------------------------------------------------------
     def select_rule(self, rule: Ruleset | str) -> bool:
@@ -193,8 +198,9 @@ class MainWindow(QMainWindow):
             for timer in active:
                 timer.stop()
             answer = QMessageBox.question(
-                self, "切换规则",
-                f"切换到「{rule.title}」后，各页将从起点重新运行；批量实验会先导出已完成的记录。继续吗？")
+                self, "Switch Rules",
+                f"Switching to \"{rule_title(rule)}\" will restart all run tabs from the start; "
+                "custom batch runs will export completed results first. Continue?")
             for timer in active:
                 timer.start()
             if answer != QMessageBox.Yes:
@@ -209,18 +215,18 @@ class MainWindow(QMainWindow):
         self._apply_rule_style()
         self._update_title()
         self._sync_maze(force=True)
-        self.statusBar().showMessage(f"已切换到「{rule.title}」，各页已从起点重新开始。", 5000)
+        self.statusBar().showMessage(f"Switched to \"{rule_title(rule)}\". All tabs restarted.", 5000)
         return True
 
     def _apply_rule_style(self) -> None:
-        """标签页边框、选中标签和状态栏标签使用当前规则的颜色。"""
+        """Apply the active rule's color to tab borders, selected tab, and status bar chip."""
         rule, color = self.rule, self.rule.color
         width = 2 if rule.is_basic else 4
         self.tabs.setStyleSheet(
             f"QTabWidget::pane {{ border:{width}px solid {color}; }}"
             f"QTabBar::tab:selected {{ border-bottom:{width}px solid {color}; font-weight:bold; }}")
-        self.rule_status.setText(rule.title)
-        self.rule_status.setToolTip(f"命令行写法：--rule {rule.spec}")
+        self.rule_status.setText(rule_title(rule))
+        self.rule_status.setToolTip(f"CLI spec: --rule {rule.spec}")
         self.rule_status.setStyleSheet(chip_style(color, filled=not rule.is_basic))
 
     def _populate_maps(self) -> None:
@@ -234,7 +240,7 @@ class MainWindow(QMainWindow):
         current = doc.path.resolve() if doc and doc.path else None
         index = self.map_combo.findData(str(current)) if current else -1
         if index < 0 and doc:
-            label = f"{current.name}（外部文件）" if current else f"{doc.maze_id}（未保存）"
+            label = f"{current.name} (External)" if current else f"{doc.maze_id} (Unsaved)"
             if self.map_combo.count():
                 self.map_combo.insertSeparator(self.map_combo.count())
             self.map_combo.addItem(label, str(current) if current else None)
@@ -243,7 +249,7 @@ class MainWindow(QMainWindow):
         self.map_combo.blockSignals(False)
 
     def _on_tab_changed(self, _index: int) -> None:
-        """切换页面：运行类页面同步当前地图；进入批量实验页时刷新地图列表（地图库可能已变化）。"""
+        """Switch tab: sync map to run tabs, or refresh map library when entering Batch Experiments."""
         if self.tabs.currentWidget() is self.batch_tab:
             if not self.batch_tab.timer.isActive():
                 self.batch_tab.reload_maps()
@@ -251,11 +257,11 @@ class MainWindow(QMainWindow):
             self._sync_maze()
 
     def _update_title(self) -> None:
-        """窗口标题显示版本号和地图 ID，有未保存修改时加 *。"""
+        """Show version, map ID, dirty marker (*), and active rule in the window title."""
         doc = self.document
         mark = " *" if doc and doc.dirty else ""
-        self.setWindowTitle(f"电脑鼠迷宫探索 v{__version__} — {doc.maze_id if doc else ''}{mark}"
-                            f"【{self.rule.title}】")
+        self.setWindowTitle(f"{APP_NAME} v{__version__} — {doc.maze_id if doc else ''}{mark}"
+                            f" [{rule_title(self.rule)}]")
 
     # -- 当前地图 ---------------------------------------------------------
     def set_document(self, doc: MazeDocument) -> None:
@@ -271,7 +277,7 @@ class MainWindow(QMainWindow):
         try:
             doc, _ = self.library.validate_file(path)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "无法打开地图", f"{path}\n{exc}")
+            QMessageBox.warning(self, "Unable to Open Map", f"{path}\n{exc}")
             return False
         self.set_document(doc)
         return True
@@ -296,71 +302,64 @@ class MainWindow(QMainWindow):
         self._synced = key
         errors, warnings = doc.check()
         if errors:
-            maze, message = None, "当前地图无效，请在“地图编辑”中修正：" + "；".join(errors)
+            maze, message = None, "Current map is invalid. Please fix in Map Editor: " + "; ".join(errors)
         else:
             maze, message = doc.to_maze(), ""
         for tab in (self.run_tab, self.compare_tab, self.known_tab):
             tab.set_maze(maze, message)
         if warnings:
-            self.statusBar().showMessage("地图提醒：" + "；".join(warnings))
+            self.statusBar().showMessage("Map warning: " + "; ".join(warnings))
 
-    # -- 地图库：导入、导出、保存 -----------------------------------------
+    # -- Map library: import, export, save --------------------------------
     def import_path(self, path: Path) -> bool:
-        """验证外部地图文件，合法后复制进地图库 并打开。
-
-        不合法时说明原因并拒绝导入；有提醒（如目标不可达）时询问是否继续；
-        地图库中已有同名地图时询问是否覆盖。返回是否导入成功。
-        """
+        """Validate an external map file, copy it into the library, and open it."""
         try:
             doc, warnings = self.library.validate_file(path)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "导入失败", f"{Path(path).name} 不是合法的迷宫文件。\n\n{exc}")
+            QMessageBox.warning(self, "Import Failed", f"{Path(path).name} is not a valid maze file.\n\n{exc}")
             return False
         if warnings and QMessageBox.question(
-                self, "导入提醒", "地图合法，但有以下提醒：\n" + "\n".join(warnings)
-                + "\n\n仍然导入吗？") != QMessageBox.Yes:
+                self, "Import Warning", "The map is valid, with the following warnings:\n" + "\n".join(warnings)
+                + "\n\nImport anyway?") != QMessageBox.Yes:
             return False
-        doc.path = None  # 作为新地图存入库中
+        doc.path = None
         if not self._save_into_library(doc):
             return False
         self.set_document(doc)
-        self.statusBar().showMessage(f"已导入：{doc.path}", 8000)
+        self.statusBar().showMessage(f"Imported: {doc.path}", 8000)
         return True
 
     def import_dialog(self) -> None:
-        """选择外部文件并导入。"""
+        """Choose an external file to import."""
         if not self.confirm_discard():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "导入地图", str(Path.home()),
-                                              "迷宫 JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "Import Map", str(Path.home()),
+                                              "Maze JSON (*.json)")
         if path:
             self.import_path(Path(path))
 
     def export_dialog(self) -> None:
-        """把当前地图另存一份到任意位置（不改变当前地图对应的文件）。"""
+        """Save a copy of the current map to any location."""
         doc = self.document
         if doc is None or not self._check_savable(doc):
             return
-        path, _ = QFileDialog.getSaveFileName(self, "导出地图",
+        path, _ = QFileDialog.getSaveFileName(self, "Export Map",
                                               str(Path.home() / f"{doc.maze_id}.json"),
-                                              "迷宫 JSON (*.json)")
+                                              "Maze JSON (*.json)")
         if not path:
             return
         try:
-            self.statusBar().showMessage(f"已导出：{doc.export(Path(path))}", 8000)
+            self.statusBar().showMessage(f"Exported: {doc.export(Path(path))}", 8000)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "导出失败", str(exc))
+            QMessageBox.warning(self, "Export Failed", str(exc))
 
     def save_to_library(self) -> bool:
-        """把当前地图保存到地图库；返回是否保存成功。
-
-        外部迷宫（只读）修改后会另存为新地图，状态栏说明新文件名；未修改时不写文件。
-        """
+        """Save the current map to the library; returns True on success."""
         doc = self.document
         if doc is None or not self._check_savable(doc):
             return False
         if not doc.dirty and self.library.contains(doc.path):
-            self.statusBar().showMessage("地图没有修改，无需保存", 5000)
+            self.statusBar().showMessage("No changes to save.", 5000)
             return True
         original_id = doc.maze_id
         if not self._save_into_library(doc):
@@ -369,72 +368,70 @@ class MainWindow(QMainWindow):
         self._populate_maps()
         self._update_title()
         if doc.maze_id != original_id and doc.metadata.get("derived_from") == original_id:
-            message = f"{original_id} 是只读的外部迷宫，修改已另存为新地图：{doc.path.name}"
+            message = f"{original_id} is a read-only external maze; saved edits as new map: {doc.path.name}"
         else:
-            message = f"已保存：{doc.path}"
+            message = f"Saved: {doc.path}"
         self.statusBar().showMessage(message, 10000)
         return True
 
     def save_generated_batch(self, docs: list[MazeDocument]) -> list:
-        """把批量生成的地图存入地图库，返回实际写入的文件。
-
-        同名文件已存在时跳过，不覆盖；完成后刷新下拉框，并在状态栏报告数量。
-        """
+        """Save batch-generated maps to the library, skipping existing filenames."""
         written = []
         for doc in docs:
             try:
                 path = self.library.save_generated(doc)
             except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "批量生成失败", f"{doc.maze_id}：{exc}")
+                QMessageBox.warning(self, "Batch Generation Failed", f"{doc.maze_id}: {exc}")
                 break
             if path is not None:
                 written.append(path)
         self._populate_maps()
         skipped = len(docs) - len(written)
-        message = f"已生成 {len(written)} 张地图到地图库"
-        self.statusBar().showMessage(message + (f"，跳过 {skipped} 张已存在的" if skipped else ""), 10000)
+        message = f"Generated {len(written)} map(s) into the library"
+        self.statusBar().showMessage(message + (f", skipped {skipped} existing" if skipped else ""), 10000)
         return written
 
     def _check_savable(self, doc: MazeDocument) -> bool:
-        """地图有错误时提示并返回 False。"""
+        """Warn and return False if the map has validation errors."""
         errors, _ = doc.check()
         if errors:
-            QMessageBox.warning(self, "地图无效", "请先修正以下错误：\n" + "\n".join(errors))
+            QMessageBox.warning(self, "Invalid Map", "Please fix the following errors first:\n" + "\n".join(errors))
         return not errors
 
     def _save_into_library(self, doc: MazeDocument) -> bool:
-        """写入地图库；同名文件已存在时询问是否覆盖。"""
+        """Write to the map library, confirming before overwriting an existing file."""
         try:
             self.library.save(doc)
             return True
         except FileExistsError:
             target = self.library.path_for(doc.maze_id)
-            if QMessageBox.question(self, "地图已存在",
-                                    f"地图库中已有 {target.name}，是否覆盖？") != QMessageBox.Yes:
+            if QMessageBox.question(self, "Map Already Exists",
+                                    f"{target.name} already exists in the library. Overwrite?") != QMessageBox.Yes:
                 return False
             self.library.save(doc, overwrite=True)
             return True
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "保存失败", str(exc))
+            QMessageBox.warning(self, "Save Failed", str(exc))
             return False
 
     def confirm_discard(self) -> bool:
-        """当前地图有未保存修改时询问：保存到地图库 / 放弃 / 取消。返回是否可以继续。"""
+        """Prompt to save, discard, or cancel if the current map has unsaved changes."""
         if not (self.document and self.document.dirty):
             return True
         answer = QMessageBox.question(
-            self, "未保存的修改", f"地图 {self.document.maze_id} 有未保存的修改，是否保存到地图库？",
+            self, "Unsaved Changes", f"Map {self.document.maze_id} has unsaved changes. Save to library?",
             QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if answer == QMessageBox.Save:
             return self.save_to_library()
         return answer == QMessageBox.Discard
 
     def closeEvent(self, event) -> None:
-        """关闭窗口前：批量实验正在运行时确认（正式计划未完成的子实验不会写入），再处理未保存的修改。"""
+        """Confirm before closing if a batch experiment is running or map edits are unsaved."""
         if self.batch_tab.running:
             answer = QMessageBox.question(
-                self, "批量实验正在运行",
-                "关闭窗口会中断正在运行的实验：已完成的子实验已经导出，未完成的部分不会写入正式结果。仍要关闭吗？")
+                self, "Batch Experiment Running",
+                "Closing the window will stop the running experiment: completed sub-experiments are already "
+                "exported, and unfinished ones will not be written to formal results. Close anyway?")
             if answer != QMessageBox.Yes:
                 event.ignore()
                 return
