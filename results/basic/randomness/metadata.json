@@ -1,15 +1,29 @@
 {
   "experiment": "randomness",
-  "started": "2026-11-20T12:53:18",
-  "finished": "2026-11-20T13:01:16",
-  "git_commit": "4e768cb+dirty",
-  "python": "3.14.7",
-  "platform": "Windows-11-10.0.26200-SP0",
-  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "rule": {
+    "key": "basic",
+    "spec": "basic",
+    "title": "基础规则",
+    "collision_limit": 1,
+    "layers": []
+  },
   "maps": 3,
+  "map_files": [
+    "mazes/classic/external_1stworld.json",
+    "mazes/classic/external_japan2017ef.json",
+    "mazes/classic/external_uk2011f.json"
+  ],
   "algorithms": [
     "random_walk"
   ],
+  "algorithm_info": {
+    "random_walk": {
+      "layer": "basic",
+      "mode": "explore",
+      "designed_for": [],
+      "designed_for_rule": false
+    }
+  },
   "seeds": [
     0,
     1,
@@ -26,6 +40,39 @@
   "max_steps": "20 × 格子数",
   "time_budget_seconds": 30.0,
   "measure_memory": false,
+  "expected_rows": 30,
+  "timed_episodes": 30,
+  "run_fields": [
+    "run_id",
+    "experiment",
+    "maze_id",
+    "map_group",
+    "algorithm",
+    "experiment_mode",
+    "config_id",
+    "seed",
+    "status",
+    "steps",
+    "shortest",
+    "ratio",
+    "turns_90",
+    "repeat_visits",
+    "visited_cells",
+    "coverage",
+    "compute_ms",
+    "compute_ms_min",
+    "repeats",
+    "consistent",
+    "expanded_nodes",
+    "peak_memory_bytes",
+    "error"
+  ],
+  "started": "2026-12-11T02:31:07",
+  "finished": "2026-12-11T02:48:44",
+  "git_commit": "fc81d61",
+  "python": "3.14.7",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
   "timing_scope": "只含算法 reset / plan / choose_direction；不含读图、环境检查、绘图与写盘",
   "runs": 30
 }

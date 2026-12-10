@@ -24,8 +24,26 @@ class ReportTests(unittest.TestCase):
             self.assertTrue((report.HERE / fig.src).is_file(), fig.src)
         numbers = [int(n) for n in re.findall(r"^\*\*图 (\d+)\*\*", markdown, re.M)]
         self.assertEqual(numbers, list(range(1, len(figures) + 1)))
-        self.assertNotIn("{图", markdown)
+        self.assertNotIn("{fig", markdown)
         self.assertIn("](../ext/experiment-plan.md)", markdown)   # 相对链接改到 Docs/report/ 下
+
+    def test_inserts_match_final_report_md(self):
+        """英文版（Final_report.md）同样检查；路线图使用英文标题的 *_en.png。"""
+        edition = report.EDITIONS["en"]
+        markdown, figures = report.assemble(edition.source.read_text(encoding="utf-8"), "../", edition)
+        zh_keys = {item.key for insert in report.EDITIONS["zh"].inserts for item in insert.items
+                   if isinstance(item, report.Fig)}
+        # 与中文版插图相同，只是没有中文的结果表格截图附录
+        self.assertEqual({fig.key for fig in figures}, zh_keys - {"table_basic", "table_x1", "table_x2", "table_x3"})
+        for fig in figures:
+            self.assertTrue((report.HERE / fig.src).is_file(), fig.src)
+            if fig.src.startswith("figures/routes_"):
+                self.assertTrue(fig.src.endswith("_en.png"), fig.src)
+        numbers = [int(n) for n in re.findall(r"^\*\*Figure (\d+)\*\*", markdown, re.M)]
+        self.assertEqual(numbers, list(range(1, len(figures) + 1)))
+        self.assertNotIn("{fig", markdown)
+        self.assertNotIn("图", markdown)
+        self.assertIn("](../ext/experiment-plan.md)", markdown)
 
     def test_escape_letter_stars(self):
         """A*、D* 的星号被转义，代码、粗体结尾与期刊名斜体不受影响。"""

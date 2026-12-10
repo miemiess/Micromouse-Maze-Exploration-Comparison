@@ -184,7 +184,7 @@ class BatchTab(QWidget):
 
         # -- Execution --
         run_box = QGroupBox("Run")
-        self.run_button = QPushButton("▶ Run & Export")
+        self.run_button = QPushButton("▶ Run && Export")
         self.run_button.clicked.connect(self.start)
         self.stop_button = QPushButton("■ Stop")
         self.stop_button.setEnabled(False)
@@ -306,7 +306,7 @@ class BatchTab(QWidget):
             self.run_button.setText("▶ Run Plan")
         else:
             self.plan_info.setText("")
-            self.run_button.setText("▶ Run & Export")
+            self.run_button.setText("▶ Run && Export")
             update_algorithms(self.algorithms, self.algorithm_infos, self.rule)
         self._set_editable(self.follows_rule_panel)
         self._reset_results()

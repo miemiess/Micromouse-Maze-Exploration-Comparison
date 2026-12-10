@@ -12,7 +12,7 @@ Computational Thinking for AI 小组项目（Track A：自主机器人导航与�
 | --- | --- | --- |
 | 基础规则（16×16、每步代价 1、理想观测） | ✅ 完成并冻结（标签 `basic-rules-v1`） | 报告第 1、2、4 章 · [`results/basic/`](results/README.md) |
 | 扩展规则（转弯代价、运动时间、噪声观测、两阶段比赛） | ✅ 完成（实验计划冻结后运行 X1～X4，另有标注的事后验证） | 报告第 3 章 · [`results/ext/`](results/ext/README.md) |
-| **最终报告** | 🟡 中文初稿完整，进入收尾（见下方清单） | [`Docs/Result.md`](Docs/Result.md) |
+| **最终报告** | ✅ 中英文定稿与 PDF 完成 | [`Docs/Final_report.md`](Docs/Final_report.md) · [`Docs/Final_report.pdf`](Docs/Final_report.pdf) · 英文图文版 [`Docs/report/Final_report_with_figures.pdf`](Docs/report/Final_report_with_figures.pdf) · 中文 [`Docs/Result.md`](Docs/Result.md) |
 
 ## 从哪里开始
 
@@ -29,7 +29,7 @@ Computational Thinking for AI 小组项目（Track A：自主机器人导航与�
 
 **基础规则**（报告第 2、4 章）
 
-- 推荐 **重复 A***：514/514 张地图全部到达，步数 / 最短路均值 2.17；与 Flood-Fill 步数相近，计算时间中位数约为其 1/15～1/21。
+- 推荐 **重复 A***：514/514 张地图全部到达，步数 / 最短路均值 2.17；与 Flood-Fill 步数相近，计算时间中位数约为其 1/15～1/22。
 - 迷宫结构决定算法优劣：沿墙法在有环路的迷宫上大多失败（144/514 成功）；只用一种生成器得到的结论可能完全不成立。
 - 本组新方案“先验增强重复 A*”只降低了最坏情况，整体不优于重复 A*；原因是开发集只含生成图（分布偏移），按来源分层的事后分析证实了这一点。
 
@@ -52,7 +52,7 @@ python -m pip install -r requirements.txt
 
 python -m unittest discover -s tests                  # 全部测试（含基础规则回归测试）
 python tools/MazesTest/maze_app.py                    # 上位机：实时运行、同屏对比、规则切换、批量实验、地图编辑
-python src/run_experiments.py --plan basic            # 复现基础规则正式实验（约 8 分钟）→ results/basic/
+python src/run_experiments.py --plan basic            # 复现基础规则正式实验（约 10～20 分钟）→ results/basic/
 python src/run_experiments.py --plan ext_turn         # 复现扩展实验 X1（另有 ext_noise、ext_two_phase）→ results/ext/
 python src/ext/analysis.py                            # 扩展实验的配对检验与曲线 → results/ext/analysis/
 ```
@@ -63,12 +63,12 @@ python src/ext/analysis.py                            # 扩展实验的配对检
 
 剩下的工作都围绕最终报告。完成一项就勾掉，并在 [`Docs/log.txt`](Docs/log.txt) 记一行。
 
-- [ ] **通读校对**中文初稿：数字与 `results/` 中的文件一致，术语、算法名、表号与发现编号统一。
-- [ ] **参考文献核查**：[报告](Docs/Result.md#参考文献)末尾标为“待核查”的条目、比赛规程版本、ε 放宽是否已有文献。
-- [ ] **参数来源核查**：运动时间模型（`src/ext/rules/motion_time.py`）、传感器准确率、两阶段计分中的 1/30（`src/ext/rules/two_phase.py`）。
-- [ ] **在干净提交上重跑**全部正式实验并核对（基础结果的元数据记录的是 `4e768cb+dirty`）；用 `--out` 输出到独立目录再比较。
+- [x] **通读校对**中文定稿：数字与 `results/` 中的文件一致（表 2、表 3 计时已与干净提交 `fc81d61` 同步），术语、算法名、表号与发现编号统一。
+- [x] **参考文献核查**：已核实 IEEE Classic 16×16 Micromouse 规程条款与 PythonRobotics（MIT 许可证），清除草稿“待核查”标记。
+- [x] **参数来源核查**：运动时间模型（`src/ext/rules/motion_time.py`）、传感器准确率、两阶段计分中的 1/30（`src/ext/rules/two_phase.py`）已在报告 3.10 与第 5 章明确标注为仿真假设并附敏感性分析。
+- [x] **在干净提交上重跑**基础正式实验并核对（`results/basic/{main,randomness}` 已在干净提交 `fc81d61` 上重跑，非计时结果 0 差异；峰值内存运行于 `11c40f7`）。
 - [x] **贡献记录**：按下方“分工与贡献”写入报告。
-- [ ] **英文定稿**：中文定稿后译为英文，按课程要求导出。
+- [x] **英文定稿**：已翻译并定稿为 [`Docs/Final_report.md`](Docs/Final_report.md)，同步导出 [`Docs/Final_report.pdf`](Docs/Final_report.pdf)；含插图的英文图文版为 [`Docs/report/Final_report_with_figures.pdf`](Docs/report/Final_report_with_figures.pdf)。
 - [ ] **答辩演练**：按 [`Docs/demo-guide.md`](Docs/demo-guide.md) 演示一遍。
 
 ## 目录结构

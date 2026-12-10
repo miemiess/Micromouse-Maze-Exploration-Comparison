@@ -1,12 +1,17 @@
-"""生成最终报告的图文版：在 Docs/Result.md 正文中插入实验统计图、算法路线图与上位机截图，文末附实验结果表格截图，
-输出 Docs/report/Result_with_figures.md 与 Result_with_figures.pdf。
+"""生成最终报告的图文版：在报告正文中插入实验统计图、算法路线图与上位机截图，输出 Markdown 与 PDF。
 
-正文文字与 Result.md 相同（只把指向其他文档的相对链接改到本目录），图片与图注按 INSERTS 插入，图号按出现顺序自动编排。
-Result.md 改动后重新运行即可；插图位置由锚点文字决定，锚点文字被改掉时脚本会报错并指出是哪一处。
+三个版本（EDITIONS）：
+    zh：Docs/Result.md            → Docs/report/Result_with_figures.md / .pdf（文末另附实验结果表格截图）
+    en：Docs/Final_report.md      → Docs/report/Final_report_with_figures.md / .pdf
+    en_text：Docs/Final_report.md → Docs/Final_report.pdf（不插图，只把英文定稿排版为 PDF）
 
-    python Docs/report/build_report.py figures   # 重新生成 figures/ 中的路线图、上位机截图与表格截图（约 1 分钟）
-    python Docs/report/build_report.py           # 生成图文版 Markdown 与 PDF
-    python Docs/report/build_report.py --no-pdf  # 只生成 Markdown
+正文文字与原文相同（只把指向其他文档的相对链接改到本目录），图片与图注按各版本的 INSERTS 插入，图号按出现顺序自动编排。
+原文改动后重新运行即可；插图位置由锚点文字决定，锚点文字被改掉时脚本会报错并指出是哪一处。
+
+    python Docs/report/build_report.py figures         # 重新生成 figures/ 中的路线图、上位机截图与表格截图（约 1 分钟）
+    python Docs/report/build_report.py                 # 生成全部版本的 Markdown 与 PDF
+    python Docs/report/build_report.py --lang en       # 只生成英文版
+    python Docs/report/build_report.py --no-pdf        # 只生成 Markdown
 
 依赖：figures 需要 PySide6（requirements.txt）与 Chrome；PDF 需要 Chrome（也可用 Edge / Chromium，环境变量 CHROME
 指定路径），并联网从 CDN 加载 markdown-it 渲染 Markdown。路线图在生成时与 results/ 中的正式运行记录逐项核对。
@@ -28,23 +33,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent            # Docs/report
 ROOT = HERE.parents[1]
-SOURCE = ROOT / "Docs" / "Result.md"
-OUTPUT = HERE / "Result_with_figures.md"
-PDF = HERE / "Result_with_figures.pdf"
+SOURCE = ROOT / "Docs" / "Result.md"            # 中文版原文（英文版见 EDITIONS）
 FIGURES = HERE / "figures"
 WORK = ROOT / "build" / "report"                  # 中间文件（HTML），不提交
 MAZES = ROOT / "mazes" / "classic"
 REPO_URL = "https://github.com/miemiess/Micromouse-Maze-Exploration-Comparison"
 MARKDOWN_IT = ["https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js",
                "https://unpkg.com/markdown-it@14.1.0/dist/markdown-it.min.js"]
-RUNNING_TITLE = "未知迷宫中电脑鼠探索算法的比较与分析 · 图文版"
 
 
 # ====================================================================== 插图位置
 
 @dataclass
 class Fig:
-    """一张图。src 相对 Docs/report/；caption 为 Markdown，可用 {图:key} 引用其他图。"""
+    """一张图。src 相对 Docs/report/；caption 为 Markdown，可用 {fig:key} 引用其他图。"""
     key: str
     src: str
     caption: str
@@ -52,13 +54,13 @@ class Fig:
 
 @dataclass
 class Insert:
-    """在 Result.md 中插入的内容。
+    """在原文中插入的内容。
 
     Attributes:
-        anchor: Result.md 中只出现一次的文字；None 表示文末。
-        items: Fig 或 Markdown 段落。
+        anchor: 原文中只出现一次的文字；None 表示文末。
+        items: Fig 或 Markdown 段落（可用 {fig:key}、{count}、{source}、{date}）。
         before: True 时插在锚点所在行之前，否则插在锚点所在的段落 / 表格 / 列表之后。
-        replace: (原文, 新文字)：在锚点所在行中替换，新文字可用 {图:key}。
+        replace: (原文, 新文字)：在锚点所在行中替换，新文字可用 {fig:key}。
     """
     anchor: str | None
     items: list = field(default_factory=list)
@@ -69,14 +71,14 @@ class Insert:
 BASIC_FIGS = "../../results/basic/main/figures"
 EXT_FIGS = "../../results/ext/analysis"
 
-INSERTS = [
+ZH_INSERTS = [
     Insert("> **文档状态**", [
-        "> **图文版**　本文件由 `Docs/report/build_report.py` 从 `Docs/Result.md`（{来源}）生成，{日期}。"
-        "正文与 Result.md 相同，另插入 {图数} 张图：实验统计图来自 `results/`，算法路线图与上位机截图由上位机在无窗口模式下"
+        "> **图文版**　本文件由 `Docs/report/build_report.py` 从 `Docs/Result.md`（{source}）生成，{date}。"
+        "正文与 Result.md 相同，另插入 {count} 张图：实验统计图来自 `results/`，算法路线图与上位机截图由上位机在无窗口模式下"
         "实际运行生成（与正式运行记录逐项核对），附录为实验输出的原始汇总表截图。"]),
     Insert("> **竞争比（本文称“步数 / 最短路”）**", [
         Fig("gui_fog", "figures/gui_run_fog.png",
-            "在线问题的直观形式（上位机“实时运行”页，迷雾模式）。Flood-Fill 在外部迷宫 allamerica2013 上走到第 40 步："
+            "在线问题的直观形式（上位机“Live Run”页，迷雾模式 Fog Mode）。Flood-Fill 在外部迷宫 allamerica2013 上走到第 40 步："
             "只显示电脑鼠已观测到的墙，未到过的格子变暗；格子数字是乐观地图上到目标的距离，紫色虚线是当前计划路线。"
             "红色粗线是这一步刚发现的墙：它挡住了原计划，算法随即按新的距离改道。")]),
     Insert("图表见 `results/basic/main/figures/`：", [
@@ -87,7 +89,7 @@ INSERTS = [
             "各地图组的成功率（预算内到达目标）。沿墙法在有环路的地图上大多失败，随机游走受步数预算截断。"),
         Fig("compute", f"{BASIC_FIGS}/compute_time.png",
             "每次运行的算法计算时间中位数（全部地图，对数坐标）。Flood-Fill 每步全量重算距离，明显慢于只在被挡住时重规划的重复 A*。")],
-        replace=("图表见 `results/basic/main/figures/`：", "图表见{图:ratio}～{图:compute}，文件在 `results/basic/main/figures/`：")),
+        replace=("图表见 `results/basic/main/figures/`：", "图表见{fig:ratio}～{fig:compute}，文件在 `results/basic/main/figures/`：")),
     Insert("**发现 1：迷宫结构决定算法的优劣", [
         Fig("routes", "figures/routes_allamerica2013.png",
             "同一张外部迷宫（allamerica2013，最短路 50 步）上 6 种算法的实际路线（蓝线为走过的路线；黑墙为已观测，灰墙为未观测）。"
@@ -116,17 +118,17 @@ INSERTS = [
         Fig("lambda", f"{EXT_FIGS}/lambda_curve.png",
             "X1：各算法的平均“规则代价 / 已知地图规则最优”随转弯代价 λ 的变化（测试集 435 张）。"
             "乐观重规划类算法（重复 A*、加权朝向 A*、Flood-Fill、D* Lite 等）挤在最下方，DFS、沿墙法与前沿探索始终最差。")],
-        replace=("λ 曲线见 `results/ext/analysis/lambda_curve.png`", "λ 曲线见{图:lambda}")),
+        replace=("λ 曲线见 `results/ext/analysis/lambda_curve.png`", "λ 曲线见{fig:lambda}")),
     Insert("噪声曲线见 `results/ext/analysis/noise_curve.png`。", [
         Fig("noise", f"{EXT_FIGS}/noise_curve.png",
             "X2：步数比（左）与每局撞墙次数（右）随传感器噪声档位的变化。置信度融合（belief_astar）与只信最近读数"
             "（belief_astar_naive）几乎重合，噪声档位本身的影响大得多。")],
-        replace=("噪声曲线见 `results/ext/analysis/noise_curve.png`", "噪声曲线见{图:noise}")),
+        replace=("噪声曲线见 `results/ext/analysis/noise_curve.png`", "噪声曲线见{fig:noise}")),
     Insert("ε 曲线见 `results/ext/analysis/epsilon_curve.png`。", [
         Fig("epsilon", f"{EXT_FIGS}/epsilon_curve.png",
             "X3：有界提前停止的平均成绩随 ε 的变化（越低越好；上方为 λ = 2 转弯代价，下方为步数代价）。"
             "虚线为到达即停的重复 A*；探索折算 1/30 时 ε = 0 最好。")],
-        replace=("ε 曲线见 `results/ext/analysis/epsilon_curve.png`", "ε 曲线见{图:epsilon}")),
+        replace=("ε 曲线见 `results/ext/analysis/epsilon_curve.png`", "ε 曲线见{fig:epsilon}")),
     Insert("**发现 7：在未知地图上，按规则代价规划没有带来可测的好处。**", [
         Fig("turn", "figures/routes_turn_cost.png",
             "转弯代价 λ = 2 下的一个示例（外部迷宫 m93i，已知地图上的规则最优代价为 89）：重复 A* 与朝向 A* 都走了 87 步，"
@@ -145,21 +147,21 @@ INSERTS = [
         Fig("sunkai", "figures/routes_sunkai.png",
             "未知边惩罚降低最坏情况的例子：外部迷宫 sunkai 的最短路只有 14 步，重复 A* 被乐观假设反复误导，走了 394 步"
             "（28.1 倍）；先验增强重复 A* 偏向已确认的通路，只走了 98 步（7.0 倍）。")]),
-    Insert("## 参考文献", before=True, items=[
+    Insert("## 7. 小组成员与分工贡献", before=True, items=[
         "### 上位机界面（Python 概念验证）",
         "上位机（`tools/MazesTest/`，PySide6）与批量实验共用同一套环境、算法接口和统计代码，界面上的数字就是实验记录的数字。"
         "下面的截图由 `python Docs/report/build_report.py figures` 在无窗口模式下实际运行生成；免安装版本见仓库的 Releases。",
         Fig("gui_compare", "figures/gui_compare.png",
-            "“同屏对比”页：4 种探索算法在同一张迷宫（allamerica2013）上同步运行，下方表格对比步数、转向、重复访问与计算时间，"
+            "“Compare”页（同屏对比）：4 种探索算法在同一张迷宫（allamerica2013）上同步运行，下方表格对比步数、转向、重复访问与计算时间，"
             "成功且步数最少的一行标绿。"),
         Fig("gui_rule", "figures/gui_rule_turn.png",
-            "扩展规则：顶部规则面板叠加“转弯代价 λ = 2”后，“实时运行”页显示规则公式、规则代价与已知地图上的规则最优代价，"
+            "扩展规则：顶部规则面板（Active Rules）叠加转弯代价（Turn Cost，λ = 2）后，“Live Run”页显示规则公式、规则代价与已知地图上的规则最优代价，"
             "画布用圆环标出转弯点（朝向 A*，外部迷宫 m93i）。"),
         Fig("gui_batch", "figures/gui_batch.png",
-            "“批量实验”页：勾选 3 张核心迷宫与 6 个算法运行后自动导出 runs.csv、summary.csv、metadata.json 与图表，"
-            "并显示汇总表；选择“正式计划”时运行与命令行 `--plan` 完全相同的正式实验。"),
+            "“Batch Experiments”页（批量实验）：勾选 3 张核心迷宫与 6 个算法运行后自动导出 runs.csv、summary.csv、metadata.json 与图表，"
+            "并显示汇总表；选择“Formal Plan”（正式计划）时运行与命令行 `--plan` 完全相同的正式实验。"),
         Fig("gui_editor", "figures/gui_editor.png",
-            "“地图编辑”页：按尺寸、生成算法（此处为 Wilson）、种子与环路比例随机生成地图，参数写入地图文件的 metadata，"
+            "“Map Editor”页（地图编辑）：按尺寸、生成算法（此处为 Wilson）、种子与环路比例随机生成地图，参数写入地图文件的 metadata，"
             "基础实验的 120 张生成迷宫即由此产生。")]),
     Insert(None, [
         "## 附录　实验结果截图",
@@ -173,6 +175,163 @@ INSERTS = [
         Fig("table_x3", "figures/table_ext_x3.png",
             "X3 的均值与误差界核对（`results/ext/analysis/report.md`），对应表 7。")]),
 ]
+
+
+EN_INSERTS = [
+    Insert("> **Document Status**", [
+        "> **Illustrated edition** — Generated by `Docs/report/build_report.py` from `Docs/Final_report.md` ({source}), "
+        "{date}. The text is identical to Final_report.md, with {count} figures added: experiment charts come from "
+        "`results/`; route maps and GUI screenshots were produced by actually running the GUI in headless mode "
+        "(route maps are cross-checked against the formal run records)."]),
+    Insert("> **Competitive Ratio (referred to as", [
+        Fig("gui_fog", "figures/gui_run_fog.png",
+            "The online problem at a glance (GUI \"Live Run\" tab, Fog Mode). Flood-Fill at step 40 on the external maze "
+            "allamerica2013: only walls the mouse has observed are shown and unvisited cells are dimmed; cell numbers are "
+            "distances to the goal on the optimistic map, and the dashed purple line is the current plan. The thick red "
+            "line is a wall discovered at this step: it blocks the plan, and the algorithm reroutes by the new distances.")]),
+    Insert("Charts are archived in `results/basic/main/figures/`:", [
+        Fig("ratio", f"{BASIC_FIGS}/ratio_by_group.png",
+            "Steps / shortest path of the exploration algorithms per maze group (mean over successful runs, log scale; "
+            "dashed line = optimal 1). \"external\" is the external maze library; the rest are 4 generators × 3 loop "
+            "ratios. A missing bar means the group has no successful run."),
+        Fig("success", f"{BASIC_FIGS}/success_by_group.png",
+            "Success rate per maze group (goal reached within budget). Wall followers mostly fail on mazes with loops; "
+            "Random Walk is cut off by the step budget."),
+        Fig("compute", f"{BASIC_FIGS}/compute_time.png",
+            "Median algorithm compute time per run (all mazes, log scale). Flood-Fill recomputes all distances every "
+            "step and is clearly slower than Repeated A*, which replans only when its path is blocked.")],
+        replace=("Charts are archived in `results/basic/main/figures/`:",
+                 "Charts are shown in {fig:ratio}–{fig:compute} and archived in `results/basic/main/figures/`:")),
+    Insert("**Finding 1 — Maze topology governs", [
+        Fig("routes", "figures/routes_allamerica2013_en.png",
+            "Actual routes of 6 algorithms on the same external maze (allamerica2013, shortest path 50 steps; blue = "
+            "route taken; black walls observed, gray walls unobserved). The wall follower circles the outer ring and "
+            "detects a loop after 93 steps; DFS traverses in a fixed direction order and takes 418 steps; Greedy DFS "
+            "176; the optimistic planners Flood-Fill and Repeated A* take 90 and 70; the last panel is the BFS "
+            "shortest path on the known map.")]),
+    Insert("Movement details follow the same ordering", [
+        Fig("repeat", f"{BASIC_FIGS}/repeat_visits_by_group.png",
+            "Mean repeat visits per run of the exploration algorithms per maze group (successful runs; symlog scale: "
+            "linear on 0–1, logarithmic above). A missing bar means no successful run or a mean of 0 (optimistic "
+            "planners walk exactly the shortest path on loop-free recursive-backtracker mazes)."),
+        Fig("turns", f"{BASIC_FIGS}/turns_by_group.png",
+            "Mean 90° turns per run per maze group (successful runs, symlog scale). DFS, traversing in a fixed "
+            "direction order, turns the most.")]),
+    Insert("`tracemalloc` records the peak of all Python objects", [
+        Fig("memory", "../../results/basic/memory/figures/peak_memory.png",
+            "Supplemental measurement: median peak Python memory per run (all 514 mazes, tracemalloc, including the "
+            "trajectory recorded by the environment). Every algorithm stays below 0.7 MiB; the ordering mainly "
+            "reflects step counts.")]),
+    Insert("**Finding 5 — Heuristic savings depend on maze structure.**", [
+        Fig("expanded", f"{BASIC_FIGS}/expanded_nodes.png",
+            "Mean expanded nodes of the known-map reference algorithms (both find shortest paths of equal length). On "
+            "the external library A* expands only ~10% fewer nodes than BFS; the savings grow with the loop ratio of "
+            "the synthetic mazes.")]),
+    Insert("Recursive Backtracker produces long corridors", [
+        Fig("generators", "figures/routes_generators_en.png",
+            "Flood-Fill routes on the loop-free mazes of the four generators (seed 1). The recursive-backtracker maze "
+            "has long corridors and few branches, and Flood-Fill walks exactly the shortest path (123 steps); the "
+            "equally loop-free Wilson maze has a shortest path of only 14 steps, yet the optimistic assumption leads "
+            "Flood-Fill into dead ends for 208 steps (14.9×); Randomized Prim and Randomized Kruskal give 2.9× and "
+            "1.1×.")]),
+    Insert("D* Lite and Repeated A* follow identical trajectories on 338/435", [
+        Fig("lambda", f"{EXT_FIGS}/lambda_curve.png",
+            "X1: mean rule cost / known-map rule optimal versus turn cost λ (435 test maps). The optimistic "
+            "replanners (Repeated A*, Weighted Turn-Aware A*, Flood-Fill, D* Lite, ...) cluster at the bottom; DFS, the "
+            "wall follower and Frontier are always worst.")],
+        replace=("See `results/ext/analysis/lambda_curve.png`.",
+                 "See {fig:lambda} (`results/ext/analysis/lambda_curve.png`).")),
+    Insert("At the low-accuracy level, fusion takes significantly more steps", [
+        Fig("noise", f"{EXT_FIGS}/noise_curve.png",
+            "X2: step ratio (left) and collisions per run (right) versus sensor noise level. Belief fusion "
+            "(belief_astar) and the naive latest-reading variant (belief_astar_naive) nearly coincide; the noise level "
+            "itself matters far more.")]),
+    Insert("- **By map source**: Under unit step cost", [
+        Fig("epsilon", f"{EXT_FIGS}/epsilon_curve.png",
+            "X3: mean score of bounded early stopping versus ε (lower is better; top: λ = 2 turn cost, bottom: step "
+            "cost). The dashed line is Repeated A* stopping on arrival; with the exploration divisor 1/30, ε = 0 is "
+            "best.")]),
+    Insert("**Finding 7 — Rule-cost planning yields no measurable benefit", [
+        Fig("turn", "figures/routes_turn_cost_en.png",
+            "An example under turn cost λ = 2 (external maze m93i, known-map rule optimal 89): Repeated A* and "
+            "Turn-Aware A* both take 87 steps with 63 and 53 turns, rule cost 213 vs. 193; rings mark turns and double "
+            "rings U-turns. Turn-Aware A* picks a straighter route near the start. This example was selected to show "
+            "how Turn-Aware A* works; over all 435 test maps the per-map wins and losses are close, with no "
+            "significant difference.")]),
+    Insert("**Finding 14 — Simple structural features", [
+        Fig("adversarial", "figures/routes_adversarial_en.png",
+            "Adversarial maze generated against Repeated A* by simulated annealing (shortest path 14 steps). Repeated "
+            "A* takes 346 steps (24.7×), while Flood-Fill, also optimistic, walks exactly the shortest path: the trap "
+            "exploits Repeated A*'s tie-breaking order among equal-cost routes.")]),
+    Insert("| Full version | 2.397 (2.160)", [
+        Fig("ablation", f"{BASIC_FIGS}/ablation_prior_astar.png",
+            "Ablation of Prior-Enhanced Repeated A*: mean steps / shortest path per maze group (baseline Repeated A*, "
+            "dashed line = optimal 1). The unknown-edge penalty helps on synthetic mazes such as loop-free Randomized "
+            "Prim and hurts on the external library.")]),
+    Insert("- **Unknown-edge penalties trade typical performance", [
+        Fig("sunkai", "figures/routes_sunkai_en.png",
+            "An unknown-edge penalty cutting the worst case: the external maze sunkai has a shortest path of only 14 "
+            "steps; Repeated A*, repeatedly misled by the optimistic assumption, takes 394 steps (28.1×), while "
+            "Prior-Enhanced Repeated A* prefers confirmed passages and takes 98 (7.0×).")]),
+    Insert("## 7. Group Members and Contributions", before=True, items=[
+        "### GUI (Python Proof of Concept)",
+        "The GUI (`tools/MazesTest/`, PySide6) shares the environment, algorithm interface and statistics code with "
+        "the batch experiments, so the numbers on screen are the numbers in the experiment records. The screenshots "
+        "below were produced by `python Docs/report/build_report.py figures` running the GUI in headless mode; "
+        "standalone builds are available on the repository's Releases page.",
+        Fig("gui_compare", "figures/gui_compare.png",
+            "\"Compare\" tab: 4 exploration algorithms run in lockstep on the same maze (allamerica2013); the table "
+            "below compares steps, turns, repeat visits and compute time, and the successful row with the fewest steps "
+            "is highlighted in green."),
+        Fig("gui_rule", "figures/gui_rule_turn.png",
+            "Extended rules: after adding Turn Cost (λ = 2) in the Active Rules panel at the top, the \"Live Run\" tab shows the "
+            "rule formula, the rule cost and the known-map rule optimum, and the canvas marks turns with rings "
+            "(Turn-Aware A*, external maze m93i)."),
+        Fig("gui_batch", "figures/gui_batch.png",
+            "\"Batch Experiments\" tab: after running 3 core mazes × 6 algorithms it exports runs.csv, summary.csv, "
+            "metadata.json and charts and shows the summary table; choosing a \"Formal Plan\" runs exactly the same "
+            "formal experiment as the command-line `--plan`."),
+        Fig("gui_editor", "figures/gui_editor.png",
+            "\"Map Editor\" tab: generates a random maze by size, generator (here Wilson), seed and loop ratio and "
+            "writes the parameters into the map file's metadata; the 120 synthetic mazes of the basic experiment were "
+            "produced this way.")]),
+]
+
+
+@dataclass
+class Edition:
+    """图文版的一个语言版本。texts 为生成说明与报错用的文字。"""
+    lang: str              # HTML 的 lang 属性
+    source: Path           # 原文
+    output: Path | None    # 图文版 Markdown；None 表示只生成 PDF
+    pdf: Path
+    title: str             # PDF 页眉
+    label: str             # 图号前缀
+    inserts: list
+    font: str
+    texts: dict[str, str]
+
+
+FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif'
+EN_FONT = '"Helvetica Neue", "Segoe UI", Arial, ' + FONT
+
+EN_TEXTS = {"commit": "commit `{}`", "dirty": ", with uncommitted changes", "unknown": "version unknown",
+            "date": "generated on {}",
+            "error": "Rendering failed: cannot load markdown-it from the CDN; check the network."}
+
+EDITIONS = {
+    "zh": Edition("zh-CN", SOURCE, HERE / "Result_with_figures.md", HERE / "Result_with_figures.pdf",
+                  "未知迷宫中电脑鼠探索算法的比较与分析 · 图文版", "图", ZH_INSERTS, FONT,
+                  {"commit": "提交 `{}`", "dirty": "，含未提交的改动", "unknown": "版本未知", "date": "生成于 {}",
+                   "error": "渲染失败：无法从 CDN 加载 markdown-it，请检查网络。"}),
+    "en": Edition("en", ROOT / "Docs" / "Final_report.md", HERE / "Final_report_with_figures.md",
+                  HERE / "Final_report_with_figures.pdf",
+                  "Micromouse Exploration Algorithms in Unknown Mazes · Illustrated Edition", "Figure", EN_INSERTS,
+                  EN_FONT,
+                  EN_TEXTS),
+    "en_text": Edition("en", ROOT / "Docs" / "Final_report.md", None, ROOT / "Docs" / "Final_report.pdf",
+                       "Micromouse Exploration Algorithms in Unknown Mazes", "Figure", [], EN_FONT, EN_TEXTS),
+}
 
 
 # ====================================================================== 组装 Markdown
@@ -202,57 +361,64 @@ def block_end(lines: list[str], index: int) -> int:
     return end
 
 
-def source_note() -> str:
-    """Result.md 的来源说明：最近一次提交号；有未提交改动时注明。"""
+def source_note(edition: Edition) -> str:
+    """原文的来源说明：最近一次提交号；有未提交改动时注明。"""
     def git(*args):
         try:
             return subprocess.run(["git", *args], cwd=ROOT, text=True, capture_output=True, timeout=10).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             return ""
-    commit = git("log", "-1", "--format=%h", "--", "Docs/Result.md")
-    dirty = git("status", "--porcelain", "--", "Docs/Result.md")
+    path = edition.source.relative_to(ROOT).as_posix()
+    commit = git("log", "-1", "--format=%h", "--", path)
+    dirty = git("status", "--porcelain", "--", path)
     if not commit:
-        return "版本未知"
-    return f"提交 `{commit}`" + ("，含未提交的改动" if dirty else "")
+        return edition.texts["unknown"]
+    return edition.texts["commit"].format(commit) + (edition.texts["dirty"] if dirty else "")
 
 
-def assemble(text: str, link_base: str) -> tuple[str, list[Fig]]:
-    """把 INSERTS 插入 Result.md 的文本，返回（图文版 Markdown，按出现顺序排列的图）。
+def assemble(text: str, link_base: str, edition: Edition | None = None) -> tuple[str, list[Fig]]:
+    """把 edition.inserts 插入原文，返回（图文版 Markdown，按出现顺序排列的图）。
 
     Args:
-        text: Result.md 的内容。
+        text: 原文（edition.source）的内容。
         link_base: 原文中相对链接（相对 Docs/）的新前缀，如 "../" 或 GitHub 地址。
+        edition: 版本，默认中文版。
 
     Raises:
         SystemExit: 某个锚点没有出现或出现多次。
     """
     lines = LINK.sub(lambda m: f"]({link_base}{m.group(1)})", text).splitlines()
     placements = []
-    for order, insert in enumerate(INSERTS):
+    edition = edition or EDITIONS["zh"]
+    name = edition.source.name
+    for order, insert in enumerate(edition.inserts):
         if insert.anchor is None:
             placements.append((len(lines), order, insert, None))
             continue
         hits = [i for i, line in enumerate(lines) if insert.anchor in line]
         if len(hits) != 1:
-            sys.exit(f"锚点在 Result.md 中出现 {len(hits)} 次（应为 1 次），请更新 build_report.py 的 INSERTS：{insert.anchor!r}")
+            sys.exit(f"锚点在 {name} 中出现 {len(hits)} 次（应为 1 次），请更新 build_report.py 的 INSERTS：{insert.anchor!r}")
         position = hits[0] if insert.before else block_end(lines, hits[0])
         placements.append((position, order, insert, hits[0]))
     placements.sort(key=lambda p: (p[0], p[1]))
 
     figures = [item for *_, insert, _ in placements for item in insert.items if isinstance(item, Fig)]
     numbers = {fig.key: n for n, fig in enumerate(figures, 1)}
-    values = {"图数": str(len(figures)), "来源": source_note(), "日期": f"生成于 {date.today().isoformat()}"}
+    values = {"count": str(len(figures)), "source": source_note(edition),
+              "date": edition.texts["date"].format(date.today().isoformat())}
+    label = edition.label
+    gap = "　" if label == "图" else " "
 
     def fill(s: str) -> str:
-        s = re.sub(r"\{图:(\w+)\}", lambda m: f"图 {numbers[m.group(1)]}", s)
-        return re.sub(r"\{(图数|来源|日期)\}", lambda m: values[m.group(1)], s)
+        s = re.sub(r"\{fig:(\w+)\}", lambda m: f"{label} {numbers[m.group(1)]}", s)
+        return re.sub(r"\{(count|source|date)\}", lambda m: values[m.group(1)], s)
 
     for position, _order, insert, anchor_index in sorted(placements, key=lambda p: (p[0], p[1]), reverse=True):
         block = [""]
         for item in insert.items:
             if isinstance(item, Fig):
                 n = numbers[item.key]
-                block += [f"![图 {n}]({item.src})", "", f"**图 {n}**　{fill(item.caption)}", ""]
+                block += [f"![{label} {n}]({item.src})", "", f"**{label} {n}**{gap}{fill(item.caption)}", ""]
             else:
                 block += [fill(item), ""]
         lines[position:position] = block
@@ -307,8 +473,6 @@ figcaption strong { color: #1f2328; }
 #error { color: #b42318; font-size: 14pt; }
 """
 
-FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif'
-
 SCRIPT = """
 const md = window.markdownit({html: true, linkify: false});
 const doc = document.getElementById('doc');
@@ -318,7 +482,7 @@ for (const p of [...doc.querySelectorAll('p')]) {          // 单独成段的图
     const figure = document.createElement('figure');
     figure.append(p.firstElementChild);
     const next = p.nextElementSibling;
-    if (next && next.tagName === 'P' && /^图\\s*\\d+/.test(next.textContent)) {
+    if (next && next.tagName === 'P' && /^(图|Figure)\\s*\\d+/.test(next.textContent)) {
       const caption = document.createElement('figcaption');
       caption.innerHTML = next.innerHTML;
       figure.append(caption);
@@ -350,22 +514,23 @@ def image_widths(figures: list[Fig]) -> dict[str, int]:
 
 
 def html_page(markdown: str, *, base: Path, title: str, header: str | None = None, width: str | None = None,
-              widths: dict[str, int] | None = None) -> str:
+              widths: dict[str, int] | None = None, edition: Edition | None = None) -> str:
     """把 Markdown 包装成用 markdown-it 渲染的 HTML 页面。header 不为空时渲染为“文件截图”样式。"""
+    edition = edition or EDITIONS["zh"]
     loaders = f'<script src="{MARKDOWN_IT[0]}"></script>\n' + "".join(
         f"<script>window.markdownit || document.write('<script src=\"{url}\"><\\/script>')</script>\n"
         for url in MARKDOWN_IT[1:])
     source = json.dumps(markdown, ensure_ascii=False).replace("</", "<\\/")
     width_data = json.dumps(widths or {}, ensure_ascii=False)
     if header is None:
-        body = '<main id="doc"><p id="error">渲染失败：无法从 CDN 加载 markdown-it，请检查网络。</p></main>'
+        body = f'<main id="doc"><p id="error">{edition.texts["error"]}</p></main>'
         extra = ""
     else:
         body = (f'<div style="padding:24px;width:{width}"><div class="screenshot-head">{html.escape(header)}</div>'
                 f'<div class="screenshot-body" id="doc"><p id="error">渲染失败</p></div></div>')
         extra = "h2, h3 { break-before: auto !important; } body { font-size: 15px; }"
-    css = CSS % {"title": RUNNING_TITLE, "font": FONT}
-    return (f'<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">\n'
+    css = CSS % {"title": edition.title, "font": edition.font}
+    return (f'<!doctype html>\n<html lang="{edition.lang}"><head><meta charset="utf-8">\n'
             f'<base href="{base.as_uri()}/">\n<title>{html.escape(title)}</title>\n'
             f"<style>{css}{extra}</style>\n{loaders}</head>\n<body>{body}\n"
             f'<script id="source" type="application/json">{source}</script>\n'
@@ -400,27 +565,38 @@ def run_chrome(page: Path, *args: str) -> str:
     return result.stdout
 
 
-def build_pdf(markdown: str, figures: list[Fig]) -> Path:
+def build_pdf(markdown: str, figures: list[Fig], edition: Edition) -> Path:
     """用 Chrome 把图文版渲染为 PDF（A4、页码、书签）；先确认 markdown-it 已加载并渲染完成。"""
     WORK.mkdir(parents=True, exist_ok=True)
-    page = WORK / "Result_with_figures.html"
-    page.write_text(html_page(markdown, base=HERE, title=RUNNING_TITLE, widths=image_widths(figures)),
-                    encoding="utf-8")
+    page = WORK / f"{edition.pdf.stem}.html"
+    page.write_text(html_page(markdown, base=HERE, title=edition.title, widths=image_widths(figures),
+                              edition=edition), encoding="utf-8")
     if 'data-ready="yes"' not in run_chrome(page, "--dump-dom"):
         sys.exit(f"页面没有渲染完成（多半是无法从 CDN 加载 markdown-it）：{page}")
-    PDF.unlink(missing_ok=True)
-    run_chrome(page, f"--print-to-pdf={PDF}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
+    pdf = edition.pdf
+    pdf.unlink(missing_ok=True)
+    run_chrome(page, f"--print-to-pdf={pdf}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
                "--generate-pdf-document-outline")
-    if not PDF.is_file():
+    if not pdf.is_file():
         sys.exit("Chrome 没有生成 PDF")
-    return PDF
+    return pdf
 
 
 # ====================================================================== 生成图片（figures 子命令）
 
-ALGORITHM_NAMES = {"wall_follower_left": "沿墙法（左手）", "dfs": "DFS", "greedy_dfs": "贪心 DFS",
-                   "flood_fill": "Flood-Fill", "repeated_astar": "重复 A*", "bfs": "BFS（已知地图）",
-                   "prior_astar": "先验增强重复 A*", "turn_aware_astar": "朝向 A*"}
+# 路线图标题的文字（每张路线图生成中文版 name.png 与英文版 name_en.png）
+ALGORITHM_NAMES = {
+    "zh": {"wall_follower_left": "沿墙法（左手）", "dfs": "DFS", "greedy_dfs": "贪心 DFS", "flood_fill": "Flood-Fill",
+           "repeated_astar": "重复 A*", "bfs": "BFS（已知地图）", "prior_astar": "先验增强重复 A*",
+           "turn_aware_astar": "朝向 A*"},
+    "en": {"wall_follower_left": "Left Wall Follower", "dfs": "DFS", "greedy_dfs": "Greedy DFS",
+           "flood_fill": "Flood-Fill", "repeated_astar": "Repeated A*", "bfs": "BFS (Known Map)",
+           "prior_astar": "Prior-Enhanced Repeated A*", "turn_aware_astar": "Turn-Aware A*"}}
+STATUS_NAMES = {
+    "zh": {"loop_detected": "判定陷入循环", "no_path": "声明无路", "budget_exceeded": "超出步数预算",
+           "timeout": "超时", "collision_limit": "撞墙次数超限"},
+    "en": {"loop_detected": "loop detected", "no_path": "no path declared", "budget_exceeded": "budget exceeded",
+           "timeout": "timed out", "collision_limit": "collision limit reached"}}
 
 
 @dataclass
@@ -428,7 +604,7 @@ class Panel:
     """路线图中的一幅：maze 为 mazes/classic/ 中的地图 ID，或相对项目根目录的 JSON 路径。"""
     maze: str
     algorithm: str
-    label: str = ""
+    labels: dict[str, str] = field(default_factory=dict)   # 标题前缀，按语言
 
 
 @dataclass
@@ -442,14 +618,16 @@ class RouteFigure:
     check: str | None = None
 
 
-GENERATORS = [("backtracker", "递归回溯"), ("wilson", "Wilson"), ("prim", "随机 Prim"), ("kruskal", "随机 Kruskal")]
+GENERATORS = [("backtracker", "递归回溯", "Recursive Backtracker"), ("wilson", "Wilson", "Wilson"),
+              ("prim", "随机 Prim", "Randomized Prim"), ("kruskal", "随机 Kruskal", "Randomized Kruskal")]
 ROUTE_FIGURES = [
     RouteFigure("routes_allamerica2013.png",
                 [Panel("external_allamerica2013", a) for a in
                  ("wall_follower_left", "dfs", "greedy_dfs", "flood_fill", "repeated_astar", "bfs")],
                 columns=3, size=560, check="results/basic/main/runs.csv"),
     RouteFigure("routes_generators.png",
-                [Panel(f"gen_{g}_16x16_s1", "flood_fill", f"{label}：") for g, label in GENERATORS],
+                [Panel(f"gen_{g}_16x16_s1", "flood_fill", {"zh": f"{zh}：", "en": f"{en}: "})
+                 for g, zh, en in GENERATORS],
                 columns=4, size=520, check="results/basic/main/runs.csv"),
     RouteFigure("routes_turn_cost.png", [Panel("external_m93i", a) for a in ("repeated_astar", "turn_aware_astar")],
                 columns=2, size=640, rule="turn_cost:weight=2", check="results/ext/turn/lambda_2/runs.csv"),
@@ -473,11 +651,31 @@ def load_runs(path: str) -> dict[tuple[str, str], dict]:
         return {(r["maze_id"], r["algorithm"]): r for r in csv.DictReader(f) if r.get("seed", "0") in ("0", "")}
 
 
+def route_title(lang: str, panel: Panel, status: str, stats: dict, shortest: int, cost_layer: bool) -> str:
+    """路线图一幅的标题（lang 为 "zh" 或 "en"）。"""
+    name = panel.labels.get(lang, "") + ALGORITHM_NAMES[lang].get(panel.algorithm, panel.algorithm)
+    steps = stats["steps"]
+    if lang == "zh":
+        if cost_layer:
+            return f"{name}：{steps} 步，转弯 {stats['turns_90']} 次，代价 {stats['rule_cost']:g}"
+        if panel.algorithm == "bfs":
+            return f"{name}：最短路 {steps} 步"
+        if status == "success":
+            return f"{name}：{steps} 步（最短路的 {steps / shortest:.1f} 倍）"
+        return f"{name}：{steps} 步后{STATUS_NAMES['zh'].get(status, status)}"
+    if cost_layer:
+        return f"{name}: {steps} steps, {stats['turns_90']} turns, cost {stats['rule_cost']:g}"
+    if panel.algorithm == "bfs":
+        return f"{name}: shortest path {steps} steps"
+    if status == "success":
+        return f"{name}: {steps} steps ({steps / shortest:.1f}× shortest)"
+    return f"{name}: {STATUS_NAMES['en'].get(status, status)} after {steps} steps"
+
+
 def route_figures() -> None:
-    """生成路线图，并与正式运行记录核对步数、状态（以及转弯次数与规则代价）。"""
+    """生成路线图（中英文各一张），并与正式运行记录核对步数、状态（以及转弯次数与规则代价）。"""
     from app.export import render_image, save_png, tile_images
     from app.maze_view import ViewOptions
-    from app.tabs import STATUS_TEXT
     from core.rules import parse_rule
     from simulation import Maze, Runner, discover_algorithms
 
@@ -487,7 +685,7 @@ def route_figures() -> None:
     for figure in ROUTE_FIGURES:
         rule = parse_rule(figure.rule)
         runs = load_runs(figure.check) if figure.check else {}
-        images = []
+        images = {"zh": [], "en": []}
         for panel in figure.panels:
             path = MAZES / f"{panel.maze}.json" if "/" not in panel.maze else ROOT / panel.maze
             maze = Maze.from_json(path)
@@ -500,20 +698,14 @@ def route_figures() -> None:
                                  or (row.get("turns_90") and int(row["turns_90"]) != stats["turns_90"])):
                 sys.exit(f"{figure.name}：{maze.maze_id} / {panel.algorithm} 与 {figure.check} 不一致："
                          f"{snap.status} {steps} 步 vs {row and (row['status'], row['steps'])}")
-            name = ALGORITHM_NAMES.get(panel.algorithm, panel.algorithm)
-            if panel.algorithm == "bfs":
-                title = f"{panel.label}{name}：最短路 {steps} 步"
-            elif snap.status == "success":
-                title = f"{panel.label}{name}：{steps} 步（最短路的 {steps / shortest:.1f} 倍）"
-            else:
-                title = f"{panel.label}{name}：{steps} 步后{STATUS_TEXT.get(snap.status, snap.status)}"
-            if rule.cost_layer:
-                title = f"{panel.label}{name}：{steps} 步，转弯 {stats['turns_90']} 次，代价 {stats['rule_cost']:g}"
             options = ViewOptions(plan=False, cell_text=False, cell_color=False, turns=bool(rule.cost_layer),
                                   rule_optimal=False)
-            images.append(render_image(maze, snap, options=options, size=figure.size, title=title, rule=rule))
+            for lang, panels in images.items():
+                title = route_title(lang, panel, snap.status, stats, shortest, bool(rule.cost_layer))
+                panels.append(render_image(maze, snap, options=options, size=figure.size, title=title, rule=rule))
             print(f"  {figure.name}: {maze.maze_id} {panel.algorithm} {snap.status} {steps}")
-        save_png(tile_images(images, figure.columns), FIGURES / figure.name)
+        save_png(tile_images(images["zh"], figure.columns), FIGURES / figure.name)
+        save_png(tile_images(images["en"], figure.columns), FIGURES / figure.name.replace(".png", "_en.png"))
 
 
 def gui_screenshots() -> None:
@@ -548,7 +740,8 @@ def gui_screenshots() -> None:
         combo.setCurrentIndex(index)
 
     answers = {"question": QMessageBox.Yes, "warning": QMessageBox.Ok, "information": QMessageBox.Ok}
-    short_tmp = "/tmp" if Path("/tmp").is_dir() else None    # 截图中显示的输出路径尽量短
+    # 截图中显示的输出路径尽量短（Windows 上用项目所在盘的根目录，不显示含用户名的临时目录）
+    short_tmp = ROOT.anchor if sys.platform == "win32" else "/tmp" if Path("/tmp").is_dir() else None
     with patch.multiple(QMessageBox, **{k: lambda *a, v=v, **kw: v for k, v in answers.items()}), \
             tempfile.TemporaryDirectory(dir=short_tmp) as tmp:
         run = window.run_tab
@@ -665,12 +858,18 @@ def make_figures() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ.setdefault("QT_SCALE_FACTOR", "2")   # 上位机截图按 2 倍像素输出，打印更清晰
     sys.path.insert(0, str(ROOT / "tools" / "MazesTest"))
+    if sys.platform == "win32":    # 无窗口模式在 Windows 上找不到系统字体（文字显示为方框），需指明字体目录与字体
+        os.environ.setdefault("QT_QPA_FONTDIR", str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"))
     from PySide6.QtWidgets import QApplication
 
     from maze_app import apply_style
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     apply_style(app)
+    if sys.platform == "win32":
+        font = app.font()
+        font.setFamilies(["Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"])
+        app.setFont(font)
     FIGURES.mkdir(parents=True, exist_ok=True)
     print("路线图：")
     route_figures()
@@ -688,22 +887,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", choices=["build", "figures"], default="build",
                         help="build：生成图文版 Markdown 与 PDF（默认）；figures：重新生成图片")
     parser.add_argument("--no-pdf", action="store_true", help="只生成 Markdown，不生成 PDF")
+    parser.add_argument("--lang", choices=["all", *EDITIONS], default="all",
+                        help="生成哪个版本：zh（中文图文版）、en（英文图文版）、en_text（Docs/Final_report.pdf）或 all（默认）")
     args = parser.parse_args(argv)
     if args.command == "figures":
         make_figures()
         return 0
 
-    text = SOURCE.read_text(encoding="utf-8")
-    markdown, figures = assemble(text, "../")
-    missing = [fig.src for fig in figures if not (HERE / fig.src).is_file()]
-    if missing:
-        sys.exit("缺少图片（先运行 python Docs/report/build_report.py figures）：" + "、".join(missing))
-    OUTPUT.write_text(markdown, encoding="utf-8")
-    print(f"{OUTPUT.relative_to(ROOT)}：{len(figures)} 张图")
-    if not args.no_pdf:
-        pdf_markdown, _ = assemble(text, f"{REPO_URL}/blob/main/Docs/")
-        pdf = build_pdf(pdf_markdown, figures)
-        print(f"{pdf.relative_to(ROOT)}：{pdf.stat().st_size / 2 ** 20:.1f} MiB")
+    for lang in EDITIONS if args.lang == "all" else [args.lang]:
+        edition = EDITIONS[lang]
+        text = edition.source.read_text(encoding="utf-8")
+        markdown, figures = assemble(text, "../", edition)
+        missing = [fig.src for fig in figures if not (HERE / fig.src).is_file()]
+        if missing:
+            sys.exit("缺少图片（先运行 python Docs/report/build_report.py figures）：" + "、".join(missing))
+        if edition.output:
+            edition.output.write_text(markdown, encoding="utf-8")
+            print(f"{edition.output.relative_to(ROOT)}：{len(figures)} 张图")
+        if not args.no_pdf:
+            pdf_markdown, _ = assemble(text, f"{REPO_URL}/blob/main/Docs/", edition)
+            pdf = build_pdf(pdf_markdown, figures, edition)
+            print(f"{pdf.relative_to(ROOT)}：{pdf.stat().st_size / 2 ** 20:.1f} MiB")
     return 0
 
 

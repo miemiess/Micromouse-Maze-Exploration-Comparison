@@ -29,7 +29,7 @@
 
 - 有代价层时，追加 `rule`、`rule_cost`、`optimal_rule_cost`、`rule_cost_ratio`。参数以 `metadata.json` 中的 `rule.spec` 为准。
 - 上位机批量实验、扩展计划和开启碰撞恢复的实验导出 `actions` 与 `collisions`。命令行自选实验可加 `--collision-stats` 统一导出口径。汇总包含平均动作数、平均碰撞数和至少撞墙一次的运行比例。碰撞上限为 `null` 表示不限次数。
-- 基础结果的元数据记录了原始运行时的版本 `4e768cb+dirty`。复现时建议用 `--out` 输出到独立目录，便于比较原始产物与新产物。
+- 基础结果（`basic/main`、`basic/randomness`）已在干净提交 `fc81d61` 上重跑：除计时列外，与最初运行（`4e768cb+dirty`）逐条一致。复现时建议用 `--out` 输出到独立目录，便于比较原始产物与新产物。
 - 测峰值内存（`--memory` 或 `--plan basic_memory`）时，汇总追加 `median_peak_memory_kib`、`max_peak_memory_kib`，并画 `peak_memory.png`；内存为整局 Python 对象峰值，含环境记录的轨迹，不代表进程总内存。
 - 失败的运行保留状态与原因；`ratio` 等只与成功路径有关的指标留空，不填 0。
 - 计时只含算法自身，不含读图、绘图、动画与写盘；随机方法记录种子。

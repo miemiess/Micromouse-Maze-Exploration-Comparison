@@ -10,7 +10,7 @@
 | --- | --- |
 | 运行全部测试 | `python -m unittest discover -s tests` |
 | 打开上位机 | `python tools/MazesTest/maze_app.py`（可加地图路径；`--rule turn_cost:weight=2` 以指定规则启动） |
-| 基础规则正式实验 | `python src/run_experiments.py --plan basic`（约 8 分钟） |
+| 基础规则正式实验 | `python src/run_experiments.py --plan basic`（约 10～20 分钟） |
 | 扩展正式实验 | `python src/run_experiments.py --plan ext_turn`（X1，约 15 分钟）、`ext_noise`（X2，约 30 分钟）、`ext_two_phase`（X3，约 20 分钟）；加 `--dry-run` 只预览设置 |
 | 扩展分析 / 难度刻画 / 事后验证 | `python src/ext/analysis.py`；`python src/ext/difficulty.py features`；`python src/ext/posthoc.py divisor`（`contact`、`soft`） |
 | 自选实验 | `python src/run_experiments.py --rule motion_time --maps "mazes/classic/external_*.json" --algorithms dfs repeated_astar rule_optimal` |
